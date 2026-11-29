@@ -146,7 +146,7 @@ footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--m
     <img src="images/icon.png" alt="KISAXI アイコン">
     <h1>KISAXI</h1>
     <p class="lead">インストール不要で、すぐに I-Gate を立ち上げられる<br>APRS I-Gate ソフトウェア</p>
-    <p class="ver">最新バージョン 1.1.1（2026-11-28）</p>
+    <p class="ver">最新バージョン 1.1.2（2026-11-29）</p>
     <div class="release" id="release" data-date="2026-11-23T00:00:00+09:00">
       <div class="release-title">正式リリース <strong>2026年11月23日</strong></div>
       <div class="count" id="count" aria-live="off">
@@ -376,6 +376,10 @@ WantedBy=multi-user.target</pre>
     <div class="wrap">
       <h2>更新履歴</h2>
       <dl class="history">
+        <dt>1.1.2 <span>2026-11-29</span></dt>
+        <dd><ul>
+          <li>軌跡が飛ぶ問題の追加対策：受信時に化けた Mic-E パケット（1 バイト欠けて全フィールドがずれたもの）を捨て、軌跡の外れ値判定も強化</li>
+        </ul></dd>
         <dt>1.1.1 <span>2026-11-28</span></dt>
         <dd><ul>
           <li>アプリ内の更新後の再起動で、Bluetooth（rfcomm）の TNC が繋がらないままになることがある問題を修正</li>

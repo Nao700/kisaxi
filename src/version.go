@@ -4,7 +4,7 @@ package main
 
 const (
 	softwareName    = "KISAXI"
-	softwareVersion = "1.1.1"
+	softwareVersion = "1.1.2"
 	developedBy     = "Developed by JR2TTA Nao feat.Claude"
 )
 
@@ -15,6 +15,13 @@ type ChangeEntry struct {
 }
 
 var changelog = []ChangeEntry{
+	{
+		Version: "1.1.2",
+		Date:    "2026-11-29",
+		Changes: []string{
+			"軌跡が飛ぶ問題の追加対策: 受信時に化けた Mic-E パケット (1 バイト欠けて全フィールドがずれたもの) を捨てる。軌跡の外れ値判定も強化し、20km 以上離れて平均 400km/h を超える移動は、続けて同じ向きの位置が届くまで採用しない",
+		},
+	},
 	{
 		Version: "1.1.1",
 		Date:    "2026-11-28",
