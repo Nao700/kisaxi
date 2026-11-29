@@ -44,7 +44,9 @@ type Station struct {
 
 	// 位置の外れ値検査用 (保存しない)。急に遠くへ飛んだ位置を 1 回だけ保留する。
 	pendLat, pendLon float64
+	pendAt           int64
 	hasPend          bool
+	posAt            int64 // 最後に位置を採用した時刻 (ミリ秒)
 }
 
 func (s *Station) clone() *Station {
@@ -88,16 +90,23 @@ func (db *StationDB) Update(p *Packet, via string, now time.Time, maxTrack int) 
 		s.Owner = p.Src
 		s.Killed = p.Killed
 	}
-	if p.HasPos && s.HasPos && p.Name == "" && implausibleJump(s, p, now, prevLast) {
-		// 受信ミス (化けたパケット) の疑い。位置は採用せず、次のパケットが同じ場所なら本当の移動として採用する。
-		if s.hasPend && distanceKm(s.pendLat, s.pendLon, p.Lat, p.Lon) <= 5 {
-			s.hasPend = false
-		} else {
-			s.pendLat, s.pendLon, s.hasPend = p.Lat, p.Lon, true
-			return s.clone()
+	if p.HasPos && s.HasPos && p.Name == "" {
+		since := s.posAt
+		if since == 0 {
+			since = prevLast
 		}
-	} else if p.HasPos {
-		s.hasPend = false
+		if implausibleJump(s.Lat, s.Lon, since, p.Lat, p.Lon, ms) {
+			// 受信ミス (化けたパケット) の疑い。位置は採用しない。
+			// 直前に保留した位置から無理なく続く位置が来たときだけ、本当の移動として採用する。
+			if s.hasPend && confirmsPending(s, p, ms) {
+				s.hasPend = false
+			} else {
+				s.pendLat, s.pendLon, s.pendAt, s.hasPend = p.Lat, p.Lon, ms, true
+				return s.clone()
+			}
+		} else {
+			s.hasPend = false
+		}
 	}
 	if p.HasPos {
 		if s.HasPos && maxTrack > 0 && distanceKm(s.Lat, s.Lon, p.Lat, p.Lon) > 0.02 {
@@ -121,6 +130,7 @@ func (db *StationDB) Update(p *Packet, via string, now time.Time, maxTrack int) 
 			}
 		}
 		s.HasPos = true
+		s.posAt = ms
 		s.Lat, s.Lon = p.Lat, p.Lon
 		s.Ambig = p.Ambig
 		if sym := p.Symbol(); sym != "" {
@@ -200,18 +210,32 @@ func distanceKm(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * r * math.Asin(math.Min(1, math.Sqrt(a)))
 }
 
-// implausibleJump は、前回の位置から現実的でない速さ・距離で飛んだ位置かを返す。
-// 300km 以上離れ、かつ平均 1000km/h を超える移動を外れ値とみなす (航空機は超えない想定)。
-func implausibleJump(s *Station, p *Packet, now time.Time, prevLastMs int64) bool {
-	d := distanceKm(s.Lat, s.Lon, p.Lat, p.Lon)
-	if d < 300 {
-		return false
+// confirmsPending は、保留中の位置から続けて同じ向きへ動いた位置かを返す。
+// 保留位置と近い、または保留位置よりさらに前回位置から離れていて、保留位置からの速度が 2000km/h 以内なら本当の移動とみなす。
+func confirmsPending(s *Station, p *Packet, nowMs int64) bool {
+	d := distanceKm(s.pendLat, s.pendLon, p.Lat, p.Lon)
+	if d <= 5 {
+		return true
 	}
-	dt := now.Sub(time.UnixMilli(prevLastMs)).Hours()
+	dt := float64(nowMs-s.pendAt) / 3.6e6
 	if dt < 1.0/60 {
 		dt = 1.0 / 60
 	}
-	return d/dt > 1000
+	return d/dt <= 2000 && distanceKm(s.Lat, s.Lon, p.Lat, p.Lon) > distanceKm(s.Lat, s.Lon, s.pendLat, s.pendLon)
+}
+
+// implausibleJump は、(lat1,lon1) を t1ms に確認した後、nowMs に (lat2,lon2) へ飛ぶのが現実的でないかを返す。
+// 20km 以上離れ、かつ平均 400km/h を超える移動を外れ値とみなす (経度の 1 桁だけ化けた Mic-E など)。
+func implausibleJump(lat1, lon1 float64, t1ms int64, lat2, lon2 float64, nowMs int64) bool {
+	d := distanceKm(lat1, lon1, lat2, lon2)
+	if d < 20 {
+		return false
+	}
+	dt := float64(nowMs-t1ms) / 3.6e6
+	if dt < 1.0/60 {
+		dt = 1.0 / 60
+	}
+	return d/dt > 400
 }
 
 // dropTrackSpikes は保存済みの軌跡から、前後の点と比べて一瞬だけ遠くへ飛んだ点 (化けたパケット由来) を取り除く。
@@ -225,9 +249,9 @@ func dropTrackSpikes(tr []TrackPoint, path []string) ([]TrackPoint, []string) {
 	for i, pt := range tr {
 		if i > 0 && i < len(tr)-1 {
 			prev, next := tr[i-1], tr[i+1]
-			if distanceKm(prev[0], prev[1], pt[0], pt[1]) >= 300 &&
-				distanceKm(pt[0], pt[1], next[0], next[1]) >= 300 &&
-				distanceKm(prev[0], prev[1], next[0], next[1]) < 300 {
+			if implausibleJump(prev[0], prev[1], int64(prev[2]*1000), pt[0], pt[1], int64(pt[2]*1000)) &&
+				implausibleJump(pt[0], pt[1], int64(pt[2]*1000), next[0], next[1], int64(next[2]*1000)) &&
+				!implausibleJump(prev[0], prev[1], int64(prev[2]*1000), next[0], next[1], int64(next[2]*1000)) {
 				continue
 			}
 		}
