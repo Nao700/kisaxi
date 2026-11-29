@@ -127,11 +127,11 @@ func TestPositionAmbiguity(t *testing.T) {
 
 func TestMicEAmbiguity(t *testing.T) {
 	// 宛先の末尾から続く K/L/Z の数がレベル。SUQL0Z は末尾 Z のみ → 1
-	p, _ := ParseTNC2("JA1ABC>SUQL0Z:`c.l+%R/>test")
+	p, _ := ParseTNC2("JA1ABC>SUQL0Z:`c.l+%R>/test")
 	if p == nil || !p.HasPos || p.Ambig != 1 {
 		t.Fatalf("mic-e ambig 1: %+v", p)
 	}
-	p, _ = ParseTNC2("JA1ABC>SUQLLZ:`c.l+%R/>test")
+	p, _ = ParseTNC2("JA1ABC>SUQLLZ:`c.l+%R>/test")
 	if p == nil || p.Ambig != 3 {
 		t.Fatalf("mic-e ambig 3: %+v", p)
 	}
@@ -149,7 +149,7 @@ func TestAmbigStationJSON(t *testing.T) {
 
 func TestMicEAmbiguityReal(t *testing.T) {
 	// 実機の例: 宛先 S5PUZL = 35°05.  (末尾2桁が空白 → レベル2 = 1分四方)
-	p, _ := ParseTNC2("JR2TTA-7>S5PUZL,WIDE1-1,WIDE2-1:`c.l+%R/>Hello")
+	p, _ := ParseTNC2("JR2TTA-7>S5PUZL,WIDE1-1,WIDE2-1:`c.l+%R>/Hello")
 	if p == nil || !p.HasPos || p.Ambig != 2 {
 		t.Fatalf("real mic-e: %+v", p)
 	}
@@ -211,5 +211,17 @@ func TestMicERejectsGarbledBytes(t *testing.T) {
 	good, err := ParseTNC2("JA0QEV-9>SVPQV3,WIDE1-1,WIDE2-1,qAR,JR0CST-10:`B] l]j>/]\"3r}=")
 	if err != nil || !good.HasPos || good.Lon < 130 || good.Lon > 140 {
 		t.Fatalf("good packet: %v %+v", err, good)
+	}
+}
+
+func TestMicERejectsDroppedByte(t *testing.T) {
+	// JF6JNB-9 で受信した、1 バイト欠けて全フィールドがずれたパケット (経度が 136E -> 138E)
+	bad := "JF6JNB-9>SUPPYL,WIDE1-1,WIDE2-1,qAR,JJ2YKR-15:`B\x1cl\\6>/`\"3{}_1"
+	if p, err := ParseTNC2(bad); err == nil && p.HasPos {
+		t.Fatalf("accepted: %v,%v", p.Lat, p.Lon)
+	}
+	good := "JF6JNB-9>SUPPYL,WIDE1-1,WIDE2-1,qAS,JJ2YXR-10:`@B\x1cl\\6>/`\"3{}_1"
+	if p, err := ParseTNC2(good); err != nil || !p.HasPos || math.Abs(p.Lon-136.6333) > 0.01 {
+		t.Fatalf("good: %v %+v", err, p)
 	}
 }

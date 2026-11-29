@@ -386,6 +386,10 @@ func parseMicE(p *Packet) bool {
 			return false
 		}
 	}
+	// info[7] がシンボルコード、info[8] がシンボルテーブル。テーブルが不正なら 1 バイト欠けたパケットなどで、位置がずれている
+	if tb := info[8]; !(tb == '/' || tb == '\\' || (tb >= '0' && tb <= '9') || (tb >= 'A' && tb <= 'Z') || (tb >= 'a' && tb <= 'j')) {
+		return false
+	}
 	var digits [6]int
 	msgBits, custom := 0, false
 	for i := 0; i < 6; i++ {
