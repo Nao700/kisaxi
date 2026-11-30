@@ -180,6 +180,20 @@ func (db *StationDB) Expire(maxAge time.Duration, now time.Time) []string {
 	return removed
 }
 
+// RemoveIf は条件に合う局を削除し、そのキーを返す。
+func (db *StationDB) RemoveIf(fn func(*Station) bool) []string {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	var removed []string
+	for k, s := range db.m {
+		if fn(s) {
+			delete(db.m, k)
+			removed = append(removed, k)
+		}
+	}
+	return removed
+}
+
 func (db *StationDB) All() []*Station {
 	db.mu.Lock()
 	defer db.mu.Unlock()

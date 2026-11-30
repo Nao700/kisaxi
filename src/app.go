@@ -206,6 +206,9 @@ func (a *App) ApplyConfig(cfg Config) error {
 	a.cfg = cfg
 	a.mu.Unlock()
 	a.rescheduleObjects(old.Objects, cfg.Objects)
+	if cfg.NoDPRS {
+		a.purgeDPRS()
+	}
 	if connChanged(old, cfg) {
 		a.Start()
 	} else {
@@ -647,6 +650,9 @@ func (a *App) retryMessages(now time.Time) {
 // ---------- 状態通知 ----------
 
 func (a *App) emitPacket(dir, line string) {
+	if a.Config().NoDPRS && rawIsDPRS(line) {
+		return // DPRS 除外: パケット欄・ログにも出さない
+	}
 	ev := PacketEvent{T: time.Now().UnixMilli(), Dir: dir, Raw: displayText(line)}
 	a.recent.Add(ev)
 	a.plog.Write(dir, line)
@@ -740,6 +746,19 @@ func (r *ring) Add(e PacketEvent) {
 		r.buf = r.buf[len(r.buf)-r.size:]
 	}
 	r.mu.Unlock()
+}
+
+// RemoveIf は条件に合うパケットを取り除く。
+func (r *ring) RemoveIf(fn func(PacketEvent) bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	kept := r.buf[:0]
+	for _, e := range r.buf {
+		if !fn(e) {
+			kept = append(kept, e)
+		}
+	}
+	r.buf = kept
 }
 
 func (r *ring) All() []PacketEvent {
