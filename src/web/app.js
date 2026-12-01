@@ -213,8 +213,109 @@ function popupHTML(s) {
   add('経由', `<span class="via-${esc(s.via)}">${esc(s.via)}</span>` + (s.path ? ' ' + esc(s.path) : ''));
   add('最終受信', `${new Date(s.last).toLocaleString('ja-JP')} (${ago(s.last)}前) / ${s.count}回`);
   const msgBtn = s.object || s.via === 'LOCAL' ? '' : `<button data-msgto="${esc(s.call)}">メッセージを送る</button>`;
-  return `<div class="popup"><h3>${symHTML(s.sym)} ${esc(s.call)}</h3>${wxHTML(s)}<table>${rows.join('')}</table><div class="raw">${esc(s.raw)}</div>${msgBtn}</div>`;
+  const atBtn = `<button data-attoggle="${esc(s.call)}">${atExact(s.call) ? 'AutoTRACK から外す' : 'AutoTRACK に追加'}</button>`;
+  return `<div class="popup"><h3>${symHTML(s.sym)} ${esc(s.call)}</h3>${wxHTML(s)}<table>${rows.join('')}</table><div class="raw">${esc(s.raw)}</div>${msgBtn} ${atBtn}</div>`;
 }
+
+// ---------- AutoTRACK (追尾・軌跡の出し分け) ----------
+// コールの合致規則は src/isrf.go の isRFCallListed と同じ (JA1ABC は SSID なしのみ / JA1ABC-* は全 SSID / JA1ABC-9 は完全一致 / JA1* は前方一致)
+function atMatch(pat, call) {
+  call = String(call).toUpperCase().replace(/-0$/, '');
+  pat = String(pat).trim().toUpperCase().replace(/-0$/, '');
+  if (!pat || !call) return false;
+  if (pat.endsWith('-*')) { const b = pat.slice(0, -2); return call === b || call.startsWith(b + '-'); }
+  if (pat.endsWith('*')) return call.startsWith(pat.slice(0, -1));
+  return call === pat;
+}
+function atEntry(call) { return (cfg.autoTrack || []).find(x => atMatch(x.call, call)) || null; }
+function atExact(call) { const c = String(call).toUpperCase(); return (cfg.autoTrack || []).some(x => x.call === c); }
+
+let followPaused = false;
+let followBusy = 0; // プログラムで地図を動かした直後は、利用者の操作とみなさない
+function followSet(paused) {
+  followPaused = paused;
+  $('#follow-resume').hidden = !paused || !$('#opt-follow').checked;
+}
+function followMove(fn) { followBusy = Date.now(); fn(); }
+function followStation(call) {
+  if (followPaused || !$('#opt-follow').checked) return;
+  const at = atEntry(call);
+  if (!at || !at.follow) return;
+  if (cfg.followMode === 'fit') {
+    const pts = [];
+    for (const [k, x] of stations) {
+      const a = atEntry(k);
+      if (a && a.follow && x.s.hasPos && !x.s.killed && Date.now() - x.s.last < 600e3) pts.push([x.s.lat, x.s.lon]);
+    }
+    if (!pts.length) return;
+    const b = L.latLngBounds(pts);
+    if (cfg.followEdge && map.getBounds().contains(b)) return;
+    followMove(() => (pts.length === 1 ? map.panTo(pts[0]) : map.fitBounds(b.pad(0.2), { maxZoom: 15 })));
+    return;
+  }
+  const e = stations.get(call);
+  if (!e || !e.s.hasPos) return;
+  const ll = [e.s.lat, e.s.lon];
+  if (cfg.followEdge && map.getBounds().pad(-0.1).contains(ll)) return;
+  followMove(() => map.panTo(ll));
+}
+// 利用者が地図をドラッグ・ホイール・キー・タッチで動かしたら追尾を止める
+map.on('dragstart', () => { if (Date.now() - followBusy > 800) followSet(true); });
+for (const t of ['wheel', 'keydown', 'touchstart']) map.getContainer().addEventListener(t, () => { if (Date.now() - followBusy > 800) followSet(true); }, { passive: true });
+$('#follow-resume').addEventListener('click', () => { followSet(false); for (const [k, x] of stations) { const a = atEntry(k); if (a && a.follow) { followStation(k); break; } } });
+$('#opt-follow').addEventListener('change', () => followSet(followPaused));
+
+async function toggleAutoTrack(call) {
+  const c = String(call).toUpperCase();
+  let list = (cfg.autoTrack || []).slice();
+  if (list.some(x => x.call === c)) list = list.filter(x => x.call !== c);
+  else list.push({ call: c, follow: true, track: true, color: '' });
+  try {
+    cfg = await api('/api/config', { autoTrack: list });
+    atRender();
+    applyConfigUI();
+    const e = stations.get(call);
+    if (e && e.marker && e.marker.isPopupOpen()) {
+      e.marker.setPopupContent(popupHTML(e.s));
+    }
+  } catch (err) { toast(err.message); }
+}
+
+// ポップアップの内容は更新のたびに作り直されるので、ボタンは地図全体で受ける
+map.getContainer().addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('button[data-attoggle]');
+  if (b) toggleAutoTrack(b.dataset.attoggle);
+});
+
+// 設定タブのリスト編集
+let atDraft = [];
+function atRender() {
+  atDraft = (cfg.autoTrack || []).map(x => ({ ...x }));
+  atDraw();
+}
+function atDraw() {
+  const tb = $('#at-table tbody');
+  tb.innerHTML = '';
+  atDraft.forEach((x, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input class="at-call" value="${esc(x.call)}" placeholder="JA1ABC-9" size="12"></td>
+      <td><input type="checkbox" class="at-follow"${x.follow ? ' checked' : ''}></td>
+      <td><input type="checkbox" class="at-track"${x.track ? ' checked' : ''}></td>
+      <td><input type="checkbox" class="at-usecolor" title="色を指定する"${x.color ? ' checked' : ''}> <input type="color" class="at-color" value="${x.color || '#e0409a'}"${x.color ? '' : ' disabled'}></td>
+      <td><button type="button" class="at-up" title="上へ">↑</button><button type="button" class="at-down" title="下へ">↓</button><button type="button" class="at-del" title="削除">✕</button></td>`;
+    const q = c => tr.querySelector(c);
+    q('.at-call').addEventListener('input', ev => (x.call = ev.target.value.toUpperCase()));
+    q('.at-follow').addEventListener('change', ev => (x.follow = ev.target.checked));
+    q('.at-track').addEventListener('change', ev => (x.track = ev.target.checked));
+    q('.at-usecolor').addEventListener('change', ev => { q('.at-color').disabled = !ev.target.checked; x.color = ev.target.checked ? q('.at-color').value : ''; });
+    q('.at-color').addEventListener('input', ev => (x.color = ev.target.value));
+    q('.at-up').addEventListener('click', () => { if (i > 0) { [atDraft[i - 1], atDraft[i]] = [atDraft[i], atDraft[i - 1]]; atDraw(); } });
+    q('.at-down').addEventListener('click', () => { if (i < atDraft.length - 1) { [atDraft[i + 1], atDraft[i]] = [atDraft[i], atDraft[i + 1]]; atDraw(); } });
+    q('.at-del').addEventListener('click', () => { atDraft.splice(i, 1); atDraw(); });
+    tb.appendChild(tr);
+  });
+}
+$('#at-add').addEventListener('click', () => { atDraft.push({ call: '', follow: true, track: true, color: '' }); atDraw(); });
 
 // ---------- 重なったアイコンを広げる ----------
 const SPIDER_HIT_PX = 16; // 画面上でこの距離以内にあるアイコンは「重なっている」とみなす
@@ -312,10 +413,13 @@ function drawStation(call) {
     e.ambig = null;
   }
   const segs = trackSegments(s.track || []);
-  if ($('#opt-tracks').checked && segs.length) {
-    if (e.track) e.track.setLatLngs(segs);
+  const at = atEntry(call);
+  const trackOn = $('#opt-tracks').checked && (cfg.trackMode === 'list' ? !!(at && at.track) : !(at && !at.track));
+  const trackColor = (at && at.color) || (s.lastRf ? '#0b7a3e' : '#3557b7');
+  if (trackOn && segs.length) {
+    if (e.track) { e.track.setLatLngs(segs); e.track.setStyle({ color: trackColor }); }
     else {
-      e.track = L.polyline(segs, { color: s.lastRf ? '#0b7a3e' : '#3557b7', weight: 2, opacity: 0.7 }).addTo(trackLayer);
+      e.track = L.polyline(segs, { color: trackColor, weight: 2, opacity: 0.7 }).addTo(trackLayer);
       e.track.on('mousemove', ev => trackHover(call, ev.containerPoint));
       e.track.on('mouseout', () => hoverRouteLayer.clearLayers());
     }
@@ -347,10 +451,12 @@ function trackSegments(track) {
 
 function upsertStation(s) {
   let e = stations.get(s.call);
+  const old = e ? e.s : null;
   if (!e) { e = { s }; stations.set(s.call, e); }
   else e.s = s;
   drawStation(s.call);
   listDirty = true;
+  if (s.hasPos && Date.now() - s.last < 30e3 && (!old || !old.hasPos || old.lat !== s.lat || old.lon !== s.lon)) followStation(s.call);
 }
 
 function removeStation(call) {
@@ -951,6 +1057,7 @@ function fillForm() {
   updateTncFields();
   updateWxFields();
   updateTrackFields();
+  atRender();
   updateSymPreview();
   updatePhgPreview();
 }
@@ -964,6 +1071,7 @@ function readForm() {
     else if (numFields.includes(el.name)) out[el.name] = Number(el.value) || 0;
     else out[el.name] = el.value;
   }
+  out.autoTrack = atDraft.filter(x => x.call.trim());
   return out;
 }
 function updateTncFields() {
