@@ -47,6 +47,8 @@
       <div class="toolbar small">
         <label><input type="checkbox" id="opt-labels" checked> ラベル</label>
         <label><input type="checkbox" id="opt-tracks" checked> 軌跡</label>
+        <label title="設定の AutoTRACK リストで追尾をオンにした局へ、位置を受信するたびに地図を動かします"><input type="checkbox" id="opt-follow" checked> 追尾</label>
+        <button type="button" id="follow-resume" hidden title="地図を手で動かしたので追尾を止めています">追尾を再開</button>
         <label title="ゲートしたパケットの経路を、地図上に線で一瞬表示します"><input type="checkbox" id="opt-gateroute" checked> ゲート経路</label>
         <label><input type="checkbox" id="opt-mapfilter"> 地図にも適用</label>
         <span id="st-count"></span>
@@ -445,6 +447,27 @@
           <label class="chk"><input type="checkbox" name="updateCheck"> 新しいバージョンが公開されたら知らせる (起動時と 24 時間ごとに確認)</label>
           <label class="chk"><input type="checkbox" name="updateAuto"> 新しいバージョンが見つかったら自動でダウンロードして入れ替え、再起動する (上の確認がオンのとき有効)</label>
           <p class="hint">公開ページ (GitHub の kisaxi-release) の最新リリースを確認し、新しい版があれば画面上部に表示します。自動更新をオフにしている間は、画面上部の表示か「このソフトについて」の「更新して再起動」を押したときだけ入れ替えます。入れ替え中は TNC・APRS-IS が一時的に切れます。「今すぐ更新を確認」は設定に関係なく使えます。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>AutoTRACK リスト (追尾・軌跡)</legend>
+          <div class="row">
+            <label>軌跡の表示対象 <select name="trackMode">
+              <option value="all">全局 (リストで軌跡を外した局は除く)</option>
+              <option value="list">リストで軌跡をオンにした局だけ</option>
+            </select></label>
+            <label>追尾の方式 <select name="followMode">
+              <option value="latest">最後に位置を受信した局へ移動</option>
+              <option value="fit">追尾する局が全部入る範囲に拡縮</option>
+            </select></label>
+          </div>
+          <label class="chk"><input type="checkbox" name="followEdge"> 追尾する局が画面の外に出たときだけ地図を動かす</label>
+          <table id="at-table">
+            <thead><tr><th>コールサイン</th><th>追尾</th><th>軌跡</th><th>色</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="actions"><button type="button" id="at-add">行を追加</button></div>
+          <p class="hint">JA1ABC は SSID なしの局のみ、JA1ABC-* は全 SSID、JA1ABC-9 はその SSID のみ、JA1* は前方一致です。複数の行に合う局は上の行が優先されます。地図の上の「追尾」チェックで追尾全体をオン/オフでき、地図を手で動かすと追尾は一時停止します (「追尾を再開」で戻ります)。局のポップアップの「AutoTRACK に追加」でも登録できます。軌跡のデータは全局で記録しているので、設定を変えると過去の軌跡もそのまま表示されます。</p>
         </fieldset>
 
         <fieldset>
