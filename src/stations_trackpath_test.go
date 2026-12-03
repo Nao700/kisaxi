@@ -62,3 +62,17 @@ func TestDropTrackSpikes(t *testing.T) {
 		t.Fatalf("%v %v", got, path)
 	}
 }
+
+func TestLateRFRouteFillsISPoint(t *testing.T) {
+	db := NewStationDB()
+	now := time.Now()
+	mk := func(lat, lon float64, path ...string) *Packet {
+		return &Packet{Src: "JA1ABC", HasPos: true, Lat: lat, Lon: lon, Type: "position", Path: path}
+	}
+	db.Update(mk(35.0, 139.0), "IS", now, 100)
+	db.Update(mk(35.01, 139.01, "JA1DIG*", "WIDE2-1"), "IS", now.Add(10*time.Second), 100)
+	s := db.Update(mk(35.01, 139.01, "JA1DIG*", "WIDE2-1"), "RF", now.Add(15*time.Second), 100)
+	if got := s.TrackPath[len(s.TrackPath)-1]; got != "RF,JA1DIG*,WIDE2-1" {
+		t.Fatalf("route=%q", got)
+	}
+}

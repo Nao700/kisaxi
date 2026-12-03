@@ -100,6 +100,9 @@ func (db *StationDB) Update(p *Packet, via string, now time.Time, maxTrack int) 
 		s.hasPend = false
 	}
 	if p.HasPos {
+		if via == "RF" && maxTrack > 0 {
+			fillLateRFRoute(s, p, now)
+		}
 		if s.HasPos && maxTrack > 0 && distanceKm(s.Lat, s.Lon, p.Lat, p.Lon) > 0.02 {
 			// 旧データ (経路なし) は先頭を空文字で埋めて Track と長さを揃える
 			for len(s.TrackPath) < len(s.Track) {
@@ -237,4 +240,21 @@ func dropTrackSpikes(tr []TrackPoint, path []string) ([]TrackPoint, []string) {
 		}
 	}
 	return outT, outP
+}
+
+// lateRFWindow は、同じパケットの IS 経由のコピーが先に届いた場合に RF 受信の経路を後から補う許容時間 (秒)。
+const lateRFWindow = 180
+
+// fillLateRFRoute は、直前の軌跡ポイントが IS 経由 (経路なし) で、同じ位置のパケットを少し遅れて RF でも受信したとき、
+// そのポイントに RF の経路を補う。IS のコピーが TNC の受信より先に届くと、RF 側は「位置が動いていない」と見なされ経路が残らないため。
+func fillLateRFRoute(s *Station, p *Packet, now time.Time) {
+	n := len(s.Track)
+	if n == 0 || len(s.TrackPath) != n || s.TrackPath[n-1] != "" {
+		return
+	}
+	last := s.Track[n-1]
+	if now.Unix()-int64(last[2]) > lateRFWindow || distanceKm(last[0], last[1], p.Lat, p.Lon) > 0.02 {
+		return
+	}
+	s.TrackPath[n-1] = strings.Join(append([]string{"RF"}, p.Path...), ",")
 }
