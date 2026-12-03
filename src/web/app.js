@@ -486,10 +486,25 @@ function trackHover(call, cp) {
   dot.bindTooltip(t, { direction: 'top', offset: [0, -6] });
   dot.addTo(hoverRouteLayer).openTooltip();
   const path = best - off >= 0 ? tp[best - off] : '';
-  if (!path || !path.startsWith('RF')) return;
+  if (!path) return;
+  const hops = path.split(',');
+  const isIS = hops[0] === 'IS';
   const line = [ll];
-  for (const h of path.split(',').slice(1)) if (h.endsWith('*')) { const x = stationLL(h.slice(0, -1)); if (x) line.push(x); }
-  line.push([cfg.lat, cfg.lon]);
+  const names = [];
+  for (let i = 1; i < hops.length; i++) {
+    const h = hops[i];
+    if (/^q[A-Z]{2}$/.test(h)) {
+      // IS で受けた点は qAx の次がゲートした局。位置が分かれば終点にする
+      const g = hops[i + 1] && stationLL(hops[i + 1]);
+      if (g) { line.push(g); names.push(hops[i + 1]); }
+      break;
+    }
+    if (h.endsWith('*')) { names.push(h.slice(0, -1)); const x = stationLL(h.slice(0, -1)); if (x) line.push(x); }
+  }
+  // 位置の分からない中継局があっても、経路を文字で確認できるようにする
+  dot.setTooltipContent(`${t}<br>${isIS ? 'IS' : 'RF'}: ${esc(names.length ? names.join(' → ') : '直接')}`);
+  if (!isIS) line.push([cfg.lat, cfg.lon]);
+  if (line.length < 2) return;
   L.polyline(line, { color: '#0aa5a5', weight: 3, opacity: 0.85, dashArray: '10 8', interactive: false }).addTo(hoverRouteLayer);
 }
 function showGateRoute(p) {
