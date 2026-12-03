@@ -38,7 +38,7 @@ type Station struct {
 	LastRF  int64        `json:"lastRf"` // ミリ秒
 	Count   int          `json:"count"`
 	Track   []TrackPoint `json:"track,omitempty"`
-	// TrackPath は Track と同じ並びで、各ポイントを RF で受けたときの経路 ("RF" または "RF,JA1DIG*,WIDE2-1")。
+	// TrackPath は Track と同じ並びで、各ポイントを受けたときの経路 ("RF,JA1DIG*,WIDE2-1" や IS の "IS,JA1DIG*,qAR,JA1IGT")。
 	// IS 受信や旧データは空文字。旧データでは Track より短いことがあり、その場合は末尾に揃える。
 	TrackPath []string `json:"trackPath,omitempty"`
 
@@ -110,8 +110,8 @@ func (db *StationDB) Update(p *Packet, via string, now time.Time, maxTrack int) 
 				s.TrackPath = append(s.TrackPath, "")
 			}
 			route := ""
-			if via == "RF" {
-				route = strings.Join(append([]string{"RF"}, p.Path...), ",")
+			if via == "RF" || via == "IS" {
+				route = strings.Join(append([]string{via}, p.Path...), ",")
 			}
 			s.Track = append(s.Track, TrackPoint{p.Lat, p.Lon, float64(now.Unix())})
 			s.TrackPath = append(s.TrackPath, route)
