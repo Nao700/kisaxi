@@ -22,7 +22,7 @@ func TestTrackPathAlignsWithTrack(t *testing.T) {
 	if len(s.Track) != 3 || len(s.TrackPath) != 3 {
 		t.Fatalf("track=%d path=%d", len(s.Track), len(s.TrackPath))
 	}
-	if s.TrackPath[0] != "RF,JA1DIG*,WIDE2-1" || s.TrackPath[1] != "" || s.TrackPath[2] != "RF" {
+	if s.TrackPath[0] != "RF,JA1DIG*,WIDE2-1" || s.TrackPath[1] != "IS,TCPIP*" || s.TrackPath[2] != "RF" {
 		t.Fatalf("%q", s.TrackPath)
 	}
 }
