@@ -164,7 +164,7 @@ func objectLines(cfg Config, o ObjectDef, killed bool, now time.Time) (rfLine, i
 			}
 			info = ";" + padRight(o.Name, 9) + mark + ts + pos
 		}
-		hdr = cfg.Callsign + ">" + toCall + pathSuffix(cfg.BeaconRFPath)
+		hdr = cfg.Callsign + ">" + toCall + pathSuffix(cfg.objectPath())
 	}
 	src := hdr[:strings.IndexByte(hdr, '>')]
 	dst := hdr[strings.IndexByte(hdr, '>')+1:]
