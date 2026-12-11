@@ -72,15 +72,6 @@ header.top nav a:hover { color: var(--accent); }
 }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn.ghost { color: var(--accent); }
-.release { margin: 0 auto 24px; padding: 14px 20px; max-width: 420px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); }
-.release-title { font-size: .95rem; color: var(--muted); }
-.release-title strong { color: var(--text); font-size: 1.05rem; }
-.count { display: flex; justify-content: center; gap: 16px; margin-top: 6px; }
-.count div { min-width: 56px; }
-.count b { display: block; font-size: 1.8rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.count span { font-size: .8rem; color: var(--muted); }
-.count[hidden], .release-done[hidden] { display: none; }
-.release-done { font-weight: 700; font-size: 1.1rem; margin-top: 4px; }
 .muted { color: var(--muted); font-size: .9rem; }
 .btn.disabled { color: var(--muted); border-color: var(--line); background: var(--bg-soft); cursor: default; }
 .tags { margin-top: 20px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
@@ -147,16 +138,6 @@ footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--m
     <h1>KISAXI</h1>
     <p class="lead">インストール不要で、すぐに I-Gate を立ち上げられる<br>APRS I-Gate ソフトウェア</p>
     <p class="ver">最新バージョン 1.1.2（2026-11-29）</p>
-    <div class="release" id="release" data-date="2026-11-23T00:00:00+09:00">
-      <div class="release-title">正式リリース <strong>2026年11月23日</strong></div>
-      <div class="count" id="count" aria-live="off">
-        <div><b id="cd-d">--</b><span>日</span></div>
-        <div><b id="cd-h">--</b><span>時間</span></div>
-        <div><b id="cd-m">--</b><span>分</span></div>
-        <div><b id="cd-s">--</b><span>秒</span></div>
-      </div>
-      <div class="release-done" id="release-done" hidden>正式リリースしました</div>
-    </div>
     <p><a class="btn primary" href="https://github.com/Nao700/kisaxi/releases/latest">ダウンロード（GitHub Releases）</a></p>
     <div class="tags">
       <span class="tag">Windows 10 / 11</span>
@@ -438,27 +419,5 @@ WantedBy=multi-user.target</pre>
   </div>
 </footer>
 
-<script>
-(function () {
-  var box = document.getElementById('release');
-  var target = new Date(box.getAttribute('data-date')).getTime();
-  var ids = ['d', 'h', 'm', 's'].map(function (k) { return document.getElementById('cd-' + k); });
-  var count = document.getElementById('count');
-  var done = document.getElementById('release-done');
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
-  function tick() {
-    var left = Math.floor((target - Date.now()) / 1000);
-    if (left <= 0) { count.hidden = true; done.hidden = false; return false; }
-    ids[0].textContent = Math.floor(left / 86400);
-    ids[1].textContent = pad(Math.floor(left % 86400 / 3600));
-    ids[2].textContent = pad(Math.floor(left % 3600 / 60));
-    ids[3].textContent = pad(left % 60);
-    return true;
-  }
-  if (tick()) {
-    var t = setInterval(function () { if (!tick()) clearInterval(t); }, 1000);
-  }
-})();
-</script>
 </body>
 </html>
