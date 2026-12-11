@@ -636,12 +636,24 @@ function renderMessages() {
       e.n++; e.last = m;
       peers.set(k, e);
     }
-    const list = [...peers.entries()].sort((a, b) => b[1].last.time - a[1].last.time);
+    const pins = (cfg.msgPins || []);
+    const pinIdx = k => pins.findIndex(c => callKey(c) === k);
+    for (const c of pins) { // 会話が無くてもピン留めした局は一覧に出す
+      const k = callKey(c);
+      if (!peers.has(k)) peers.set(k, { call: c, n: 0, last: null });
+    }
+    const list = [...peers.entries()].sort((a, b) => {
+      const pa = pinIdx(a[0]), pb = pinIdx(b[0]);
+      if (pa >= 0 || pb >= 0) return pa < 0 ? 1 : pb < 0 ? -1 : pa - pb;
+      return b[1].last.time - a[1].last.time;
+    });
     el.innerHTML = list.map(([k, e]) => {
       const u = peerUnread[k] || 0;
-      const pre = e.last.dir === 'out' ? '自局: ' : '';
-      return `<div class="talk" data-peer="${esc(e.call)}"><div class="body"><div class="name">${esc(e.call)}</div><div class="last">${esc(pre + e.last.text)}</div></div><div class="time">${mdhhmmss(e.last.time)}</div>${u ? `<span class="badge">${u}</span>` : ''}<button class="menu" data-menu title="メニュー">≡</button></div>`;
-    }).join('') || '<p class="hint">メッセージはまだありません。下の宛先にコールサインを入れて送信すると、局ごとの会話が作られます。</p>';
+      const pin = pinIdx(k) >= 0;
+      const pre = e.last && e.last.dir === 'out' ? '自局: ' : '';
+      const last = e.last ? esc(pre + e.last.text) : '(まだメッセージはありません)';
+      return `<div class="talk${pin ? ' pinned' : ''}" data-peer="${esc(e.call)}"><div class="body"><div class="name">${pin ? '📌 ' : ''}${esc(e.call)}</div><div class="last">${last}</div></div><div class="time">${e.last ? mdhhmmss(e.last.time) : ''}</div>${u ? `<span class="badge">${u}</span>` : ''}<button class="menu" data-menu title="メニュー">≡</button></div>`;
+    }).join('') || '<p class="hint">メッセージはまだありません。下の「新規作成」で相手局を入力すると、局ごとの会話が作られます。</p>';
     el.scrollTop = 0;
     return;
   }
@@ -712,9 +724,28 @@ $('#msg-list').addEventListener('click', async ev => {
     if (!had) {
       const pop = document.createElement('div');
       pop.className = 'pop';
-      pop.innerHTML = '<button data-delpeer>削除</button>';
+      const k = callKey(row.dataset.peer), pins = cfg.msgPins || [], i = pins.findIndex(c => callKey(c) === k);
+      pop.innerHTML = (i < 0 ? '<button class="norm" data-pin="add">ピン留め</button>' :
+        '<button class="norm" data-pin="del">ピン留めを解除</button>' +
+        (i > 0 ? '<button class="norm" data-pin="up">上へ</button>' : '') +
+        (i < pins.length - 1 ? '<button class="norm" data-pin="down">下へ</button>' : '')) +
+        '<button data-delpeer>削除</button>';
       row.appendChild(pop);
     }
+    return;
+  }
+  const pb = ev.target.closest('button[data-pin]');
+  if (pb) {
+    const call = pb.closest('.talk').dataset.peer, k = callKey(call);
+    const pins = [...(cfg.msgPins || [])], i = pins.findIndex(c => callKey(c) === k);
+    switch (pb.dataset.pin) {
+      case 'add': if (i < 0) pins.push(call); break;
+      case 'del': if (i >= 0) pins.splice(i, 1); break;
+      case 'up': if (i > 0) [pins[i - 1], pins[i]] = [pins[i], pins[i - 1]]; break;
+      case 'down': if (i >= 0 && i < pins.length - 1) [pins[i + 1], pins[i]] = [pins[i], pins[i + 1]]; break;
+    }
+    closeTalkMenus();
+    try { cfg = await api('/api/message/pins', pins); renderMessages(); } catch (e) { toast(e.message); }
     return;
   }
   const dp = ev.target.closest('button[data-delpeer]');

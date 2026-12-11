@@ -113,6 +113,8 @@ type Config struct {
 	WXCWOPServer string `json:"wxCwopServer"` // 空欄で cwop.aprs.net:14580
 
 	Objects []ObjectDef `json:"objects"`
+
+	MsgPins []string `json:"msgPins"` // メッセージ画面でピン留めした局 (表示順)
 }
 
 func defaultConfig() Config {
