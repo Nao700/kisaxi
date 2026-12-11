@@ -625,6 +625,8 @@ function msgStatus(m) {
 function renderMessages() {
   const el = $('#msg-list');
   $('#msg-head').hidden = msgPeerSel === null;
+  $('#msg-form').hidden = msgPeerSel === null;
+  $('#msg-new').hidden = msgPeerSel !== null;
   if (msgPeerSel === null) {
     // 局ごとの一覧 (最新のやり取りが上)
     const peers = new Map();
@@ -638,7 +640,7 @@ function renderMessages() {
     el.innerHTML = list.map(([k, e]) => {
       const u = peerUnread[k] || 0;
       const pre = e.last.dir === 'out' ? '自局: ' : '';
-      return `<div class="talk" data-peer="${esc(e.call)}"><div class="body"><div class="name">${esc(e.call)}</div><div class="last">${esc(pre + e.last.text)}</div></div><div class="time">${mdhhmmss(e.last.time)}</div>${u ? `<span class="badge">${u}</span>` : ''}</div>`;
+      return `<div class="talk" data-peer="${esc(e.call)}"><div class="body"><div class="name">${esc(e.call)}</div><div class="last">${esc(pre + e.last.text)}</div></div><div class="time">${mdhhmmss(e.last.time)}</div>${u ? `<span class="badge">${u}</span>` : ''}<button class="menu" data-menu title="メニュー">≡</button></div>`;
     }).join('') || '<p class="hint">メッセージはまだありません。下の宛先にコールサインを入れて送信すると、局ごとの会話が作られます。</p>';
     el.scrollTop = 0;
     return;
@@ -703,8 +705,45 @@ $('#msg-list').addEventListener('click', async ev => {
     try { await api('/api/message/delete', { ids: [Number(d.dataset.del)] }); } catch (e) { toast(e.message); }
     return;
   }
+  const mb = ev.target.closest('button[data-menu]');
+  if (mb) {
+    const row = mb.closest('.talk'), had = row.querySelector('.pop');
+    closeTalkMenus();
+    if (!had) {
+      const pop = document.createElement('div');
+      pop.className = 'pop';
+      pop.innerHTML = '<button data-delpeer>削除</button>';
+      row.appendChild(pop);
+    }
+    return;
+  }
+  const dp = ev.target.closest('button[data-delpeer]');
+  if (dp) {
+    const call = dp.closest('.talk').dataset.peer;
+    closeTalkMenus();
+    if (!confirm(`${call} とのメッセージをすべて削除します。よろしいですか?`)) return;
+    try { await api('/api/message/delete', { peer: call }); } catch (e) { toast(e.message); }
+    return;
+  }
   const t = ev.target.closest('.talk');
   if (t) openPeer(t.dataset.peer);
+});
+function closeTalkMenus() { $$('.talk .pop').forEach(p => p.parentNode.removeChild(p)); }
+document.addEventListener('click', ev => { if (!ev.target.closest('.talk')) closeTalkMenus(); });
+$('#msg-new-btn').addEventListener('click', () => {
+  $('#msg-new-btn').hidden = true;
+  $('#msg-new-form').hidden = false;
+  $('#msg-new-call').value = '';
+  $('#msg-new-call').focus();
+});
+$('#msg-new-cancel').addEventListener('click', () => { $('#msg-new-form').hidden = true; $('#msg-new-btn').hidden = false; });
+$('#msg-new-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const c = $('#msg-new-call').value.trim().toUpperCase();
+  if (!c) return;
+  $('#msg-new-form').hidden = true; $('#msg-new-btn').hidden = false;
+  openPeer(c);
+  $('#msg-text').focus();
 });
 $('#msg-back').addEventListener('click', () => { msgPeerSel = null; $('#msg-to').value = ''; renderMessages(); });
 $('#msg-del-peer').addEventListener('click', async () => {
