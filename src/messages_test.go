@@ -17,3 +17,10 @@ func TestMsgStoreDelete(t *testing.T) {
 		t.Fatalf("他局のメッセージが消えた: %v", l)
 	}
 }
+
+func TestCleanPins(t *testing.T) {
+	got := cleanPins([]string{" ja1abc ", "JA1ABC", "", "TOOLONGCALL1", "jh2xyz-0", "JH2XYZ"})
+	if len(got) != 2 || got[0] != "JA1ABC" || got[1] != "JH2XYZ-0" {
+		t.Fatalf("got %v", got)
+	}
+}

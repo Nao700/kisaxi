@@ -176,6 +176,26 @@ func (a *App) Handler(static fs.FS) http.Handler {
 		writeJSON(w, map[string]any{"removed": removed})
 	})
 
+	// メッセージのピン留め一覧の保存 (表示順のコールサイン配列)
+	mux.HandleFunc("/api/message/pins", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || !sameOrigin(r) {
+			writeErr(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		var list []string
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&list); err != nil {
+			writeErr(w, http.StatusBadRequest, "不正なリクエスト")
+			return
+		}
+		cfg := a.Config()
+		cfg.MsgPins = cleanPins(list)
+		if err := a.ApplyConfig(cfg); err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, a.Config())
+	})
+
 	mux.HandleFunc("/api/beacon", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || !sameOrigin(r) {
 			writeErr(w, http.StatusForbidden, "forbidden")
@@ -283,4 +303,23 @@ func (a *App) Handler(static fs.FS) http.Handler {
 		writeJSON(w, listSerialPorts())
 	})
 	return mux
+}
+
+// cleanPins はピン留めの局を大文字に揃え、空・重複・長すぎるものを除く (最大 50 件)。
+func cleanPins(in []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, c := range in {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		k := strings.TrimSuffix(c, "-0")
+		if c == "" || len(c) > 9 || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, c)
+		if len(out) >= 50 {
+			break
+		}
+	}
+	return out
 }
