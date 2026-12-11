@@ -366,13 +366,16 @@
           </label>
           <div class="wx-serial">
             <div class="row">
-              <label>ポート <input name="wxSerialPort" list="ports" placeholder="COM4 / /dev/ttyUSB1"></label>
+              <label>データロガーのポート <input name="wxSerialPort" list="ports" placeholder="例: COM4 / /dev/ttyUSB1"></label>
               <label>速度
                 <select name="wxBaud">
                   <option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option>
                 </select>
               </label>
             </div>
+            <p class="hint">Davis のデータロガー (6510USB / 6510SER) をつないだ COM ポートを選びます。TNC とは別のポートです。下の「見つかったポート」をクリックすると入力できます。標準の速度は 19200 です。</p>
+            <p class="hint">見つかったポート: <span id="wx-ports"></span> <button type="button" id="btn-wx-ports">再検索</button></p>
+            <p class="hint" id="wx-port-warn" style="color:#c0392b" hidden>⚠ TNC と同じポートが指定されています。TNC とは別のポートを選んでください。</p>
           </div>
           <div class="wx-sdr">
             <div class="row">
