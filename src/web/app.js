@@ -1015,8 +1015,27 @@ async function loadPorts() {
   try {
     const ports = await api('/api/serialports');
     $('#ports').innerHTML = ports.map(p => `<option value="${esc(p)}">`).join('');
+    $('#wx-ports').innerHTML = ports.length
+      ? ports.map(p => `<a href="#" class="wx-port-pick" data-port="${esc(p)}">${esc(p)}</a>`).join(' / ')
+      : '(見つかりません。USB を接続して「再検索」、または直接入力してください)';
   } catch { /* 無視 */ }
 }
+$('#wx-ports').addEventListener('click', e => {
+  const a = e.target.closest('.wx-port-pick');
+  if (!a) return;
+  e.preventDefault();
+  $('#cfg-form').wxSerialPort.value = a.dataset.port;
+  updateWxPortWarn();
+});
+$('#btn-wx-ports').addEventListener('click', loadPorts);
+function updateWxPortWarn() {
+  const f = $('#cfg-form');
+  const w = (f.wxSerialPort.value || '').trim().toLowerCase();
+  const t = (f.serialPort.value || '').trim().toLowerCase();
+  $('#wx-port-warn').hidden = !(w && f.tncType.value === 'kiss-serial' && w === t);
+}
+$('#cfg-form').wxSerialPort.addEventListener('input', updateWxPortWarn);
+$('#cfg-form').serialPort.addEventListener('input', updateWxPortWarn);
 // Android ブリッジ経由の Bluetooth 機器一覧 (ペアリングは Android の設定で済ませておく)
 async function loadBTDevices() {
   const f = $('#cfg-form'), sel = f.btAddr, msg = $('#bt-msg');
@@ -1170,6 +1189,7 @@ function updateWxFields() {
   $$('.wx-tcp').forEach(e => (e.style.display = src === 'davis-tcp' ? '' : 'none'));
   $$('.wx-sdr').forEach(e => (e.style.display = src === 'davis-sdr' ? '' : 'none'));
   $$('.wx-rtl').forEach(e => (e.style.display = src === 'rtl433' ? '' : 'none'));
+  updateWxPortWarn();
   const cs = (f.callsign.value || '').trim().toUpperCase();
   let auto = '';
   if (cs) {
