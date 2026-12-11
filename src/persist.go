@@ -68,6 +68,9 @@ func (a *App) LoadData() {
 			np++
 		}
 	}
+	if a.Config().NoDPRS {
+		a.purgeDPRS() // 除外設定がオンのまま保存されていた D-PRS の局・パケットを取り除く
+	}
 	if d.DX != nil && d.DX.Period == dxPeriod(now, a.Config().DXReset) {
 		a.dxMu.Lock()
 		a.dx = d.DX // 同じ期間内の記録だけ引き継ぐ (送信済みとみなす)

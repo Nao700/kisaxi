@@ -36,7 +36,34 @@ func isDigits(s string) bool {
 	return s != ""
 }
 
+// NoDPRS (config) がオンのとき、D-PRS の局は受信処理・局一覧・地図・パケット欄・ログのいずれにも出さない。
+// 表示の扱いを変えたいときは ignoredPacket / emitPacket / purgeDPRS の条件を見直す (NoDPRS をオフにすれば従来どおり全部表示)。
+//
 // ignoredPacket は除外局の指定、または DPRS 除外の設定により、受信を完全に無視するパケットか。
 func ignoredPacket(cfg Config, p *Packet) bool {
 	return noRF(cfg.NoRFCalls, p.Src) || (cfg.NoDPRS && isDPRS(p))
+}
+
+// rawIsDPRS は TNC2 形式の 1 行 (パケット欄の表示用テキストなど) が DPRS 由来かを判定する。
+// サードパーティ形式 ({ で包まれたもの) は中身で判定する。
+func rawIsDPRS(line string) bool {
+	p, err := ParseTNC2(line)
+	if err != nil {
+		return false
+	}
+	if p.Type == "thirdparty" && len(p.Info) > 1 {
+		if ip, err := ParseTNC2(p.Info[1:]); err == nil {
+			return isDPRS(ip)
+		}
+	}
+	return isDPRS(p)
+}
+
+// purgeDPRS は、すでに溜まっている DPRS 由来の局・パケットを一覧・地図・パケット欄から取り除く。
+// 除外設定をオンにしたとき、およびオンのまま起動したときに呼ぶ (局が持つ最新の生パケットの宛先で判定する)。
+func (a *App) purgeDPRS() {
+	for _, k := range a.db.RemoveIf(func(s *Station) bool { return rawIsDPRS(s.Raw) }) {
+		a.hub.Broadcast("remove", k)
+	}
+	a.recent.RemoveIf(func(e PacketEvent) bool { return rawIsDPRS(e.Raw) })
 }
