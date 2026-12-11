@@ -100,6 +100,11 @@
     </section>
 
     <section id="tab-messages" class="tab">
+      <div id="msg-head" hidden>
+        <button type="button" id="msg-back">‹ 一覧</button>
+        <b id="msg-peer"></b>
+        <button type="button" id="msg-del-peer" class="danger">この局とのやり取りを削除</button>
+      </div>
       <div id="msg-list" class="scroll"></div>
       <form id="msg-form">
         <input id="msg-to" placeholder="宛先" maxlength="9" required autocomplete="off">
