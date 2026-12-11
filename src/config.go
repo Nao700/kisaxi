@@ -67,6 +67,8 @@ type Config struct {
 	BeaconRF     bool   `json:"beaconRf"`
 	BeaconRFMin  int    `json:"beaconRfMin"`
 	BeaconRFPath string `json:"beaconRfPath"`
+	// ObjectRFPath はオブジェクト・アイテムの RF 送信パス。空欄は局ビーコンと同じパス、DIRECT は直接送信。
+	ObjectRFPath string `json:"objectRfPath"`
 	BeaconIS     bool   `json:"beaconIs"`
 	BeaconISMin  int    `json:"beaconIsMin"`
 
@@ -286,6 +288,18 @@ func (c *Config) Normalize() {
 	c.IStoRFMicE = strings.TrimSpace(c.IStoRFMicE)
 	c.IStoRFPath = strings.ToUpper(strings.TrimSpace(c.IStoRFPath))
 	c.BeaconRFPath = strings.ToUpper(strings.TrimSpace(c.BeaconRFPath))
+	c.ObjectRFPath = strings.ToUpper(strings.TrimSpace(c.ObjectRFPath))
+}
+
+// objectPath はオブジェクト・アイテム送信時の RF パスを返す (未設定なら局ビーコンのパス)。
+func (c Config) objectPath() string {
+	switch c.ObjectRFPath {
+	case "":
+		return c.BeaconRFPath
+	case "DIRECT":
+		return ""
+	}
+	return c.ObjectRFPath
 }
 
 func (c *Config) Validate() error {
@@ -321,8 +335,8 @@ func (c *Config) Validate() error {
 			return errors.New("CWOP の ID が正しくありません (例: CW1234 または JA1XXX-13)")
 		}
 	}
-	for _, p := range []string{c.IStoRFPath, c.BeaconRFPath} {
-		if p == "" {
+	for _, p := range []string{c.IStoRFPath, c.BeaconRFPath, c.ObjectRFPath} {
+		if p == "" || p == "DIRECT" {
 			continue
 		}
 		parts := strings.Split(p, ",")
