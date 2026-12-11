@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -152,6 +153,27 @@ func (a *App) Handler(static fs.FS) http.Handler {
 			return
 		}
 		writeJSON(w, m)
+	})
+
+	// メッセージの削除 (ids: 個別、peer: その局とのやり取りをすべて)
+	mux.HandleFunc("/api/message/delete", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || !sameOrigin(r) {
+			writeErr(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		var req struct {
+			IDs  []int64 `json:"ids"`
+			Peer string  `json:"peer"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+			writeErr(w, http.StatusBadRequest, "不正なリクエスト")
+			return
+		}
+		removed := a.msgs.Delete(req.IDs, strings.TrimSpace(req.Peer))
+		if len(removed) > 0 {
+			a.hub.Broadcast("message-del", removed)
+		}
+		writeJSON(w, map[string]any{"removed": removed})
 	})
 
 	mux.HandleFunc("/api/beacon", func(w http.ResponseWriter, r *http.Request) {

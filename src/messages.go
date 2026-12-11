@@ -62,6 +62,38 @@ func (s *MsgStore) All() []Message {
 	return out
 }
 
+// peerOf はメッセージの相手局 (受信なら送信元、送信なら宛先) を返す。
+func (m *Message) peerOf() string {
+	if m.Dir == "in" {
+		return m.From
+	}
+	return m.To
+}
+
+// Delete は ID 指定 (ids) または相手局指定 (peer) でメッセージを削除し、削除した ID を返す。
+func (s *MsgStore) Delete(ids []int64, peer string) []int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	want := map[int64]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	var removed []int64
+	keep := s.list[:0]
+	for _, m := range s.list {
+		if want[m.ID] || (peer != "" && sameCall(m.peerOf(), peer)) {
+			removed = append(removed, m.ID)
+			continue
+		}
+		keep = append(keep, m)
+	}
+	for i := len(keep); i < len(s.list); i++ {
+		s.list[i] = nil
+	}
+	s.list = keep
+	return removed
+}
+
 // NewOutgoing は送信メッセージを登録する。
 func (s *MsgStore) NewOutgoing(from, to, text string) *Message {
 	s.mu.Lock()
