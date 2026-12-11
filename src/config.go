@@ -124,6 +124,7 @@ func defaultConfig() Config {
 		SymbolTable:      "I",
 		Symbol:           "&",
 		Comment:          "KISAXI",
+		NoDPRS:           true, // 既定は D-PRS を非表示 (Discussion の投票で決定)
 		PHGEnabled:       false,
 		PHGPower:         10,
 		PHGHeight:        10,
