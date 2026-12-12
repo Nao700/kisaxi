@@ -24,6 +24,7 @@ type ObjectDef struct {
 	Sym         string  `json:"sym"` // テーブル + シンボル (2 文字)
 	Comment     string  `json:"comment"`
 	Via         string  `json:"via"` // RF / IS / BOTH
+	Path        string  `json:"path"` // RF 送信パス。空欄は局ビーコンと同じ、DIRECT は直接送信
 	IntervalMin int     `json:"intervalMin"`
 	Enabled     bool    `json:"enabled"`
 	Manual      string  `json:"manual"` // 手動編集したパケット (空なら項目から自動生成)
@@ -107,6 +108,18 @@ func validateObjects(cfg *Config) error {
 		default:
 			return bad("送信先が正しくありません")
 		}
+		o.Path = strings.ToUpper(strings.TrimSpace(o.Path))
+		if o.Path != "" && o.Path != "DIRECT" {
+			parts := strings.Split(o.Path, ",")
+			if len(parts) > 8 {
+				return bad("パスのデジピータ数が多すぎます")
+			}
+			for _, d := range parts {
+				if _, err := encodeAddr(d, false, false); err != nil {
+					return bad("パスの指定が正しくありません: " + d)
+				}
+			}
+		}
 		if o.IntervalMin < 5 {
 			return bad("送信間隔は 5 分以上にしてください")
 		}
@@ -164,7 +177,7 @@ func objectLines(cfg Config, o ObjectDef, killed bool, now time.Time) (rfLine, i
 			}
 			info = ";" + padRight(o.Name, 9) + mark + ts + pos
 		}
-		hdr = cfg.Callsign + ">" + toCall + pathSuffix(cfg.BeaconRFPath)
+		hdr = cfg.Callsign + ">" + toCall + pathSuffix(objectPath(cfg, o))
 	}
 	src := hdr[:strings.IndexByte(hdr, '>')]
 	dst := hdr[strings.IndexByte(hdr, '>')+1:]
@@ -279,4 +292,15 @@ func (a *App) checkObjects(now time.Time) {
 	for _, o := range kills {
 		a.sendObject(o, true)
 	}
+}
+
+// objectPath はオブジェクト・アイテムの RF パスを返す (空欄なら局ビーコンのパス)。
+func objectPath(cfg Config, o ObjectDef) string {
+	switch o.Path {
+	case "":
+		return cfg.BeaconRFPath
+	case "DIRECT":
+		return ""
+	}
+	return o.Path
 }

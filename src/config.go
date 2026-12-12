@@ -289,6 +289,7 @@ func (c *Config) Normalize() {
 	c.BeaconRFPath = strings.ToUpper(strings.TrimSpace(c.BeaconRFPath))
 }
 
+
 func (c *Config) Validate() error {
 	if c.Callsign != "" {
 		if _, err := encodeAddr(c.Callsign, false, false); err != nil {
