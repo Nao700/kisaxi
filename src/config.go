@@ -113,6 +113,8 @@ type Config struct {
 	WXCWOPServer string `json:"wxCwopServer"` // 空欄で cwop.aprs.net:14580
 
 	Objects []ObjectDef `json:"objects"`
+
+	MsgPins []string `json:"msgPins"` // メッセージ画面でピン留めした局 (表示順)
 }
 
 func defaultConfig() Config {
@@ -124,6 +126,7 @@ func defaultConfig() Config {
 		SymbolTable:      "I",
 		Symbol:           "&",
 		Comment:          "KISAXI",
+		NoDPRS:           true, // 既定は D-PRS を非表示 (Discussion の投票で決定)
 		PHGEnabled:       false,
 		PHGPower:         10,
 		PHGHeight:        10,
@@ -287,6 +290,7 @@ func (c *Config) Normalize() {
 	c.IStoRFPath = strings.ToUpper(strings.TrimSpace(c.IStoRFPath))
 	c.BeaconRFPath = strings.ToUpper(strings.TrimSpace(c.BeaconRFPath))
 }
+
 
 func (c *Config) Validate() error {
 	if c.Callsign != "" {

@@ -100,9 +100,22 @@
     </section>
 
     <section id="tab-messages" class="tab">
+      <div id="msg-head" hidden>
+        <button type="button" id="msg-back">‹ 一覧</button>
+        <b id="msg-peer"></b>
+        <button type="button" id="msg-del-peer" class="danger">この局とのやり取りを削除</button>
+      </div>
       <div id="msg-list" class="scroll"></div>
-      <form id="msg-form">
-        <input id="msg-to" placeholder="宛先" maxlength="9" required autocomplete="off">
+      <div id="msg-new">
+        <button type="button" id="msg-new-btn">＋ 新規作成</button>
+        <form id="msg-new-form" hidden>
+          <input id="msg-new-call" placeholder="相手局のコールサイン" maxlength="9" required autocomplete="off">
+          <button type="submit">開始</button>
+          <button type="button" id="msg-new-cancel">キャンセル</button>
+        </form>
+      </div>
+      <form id="msg-form" hidden>
+        <input id="msg-to" type="hidden">
         <input id="msg-text" placeholder="本文 (67文字まで)" maxlength="67" required autocomplete="off">
         <button type="submit">送信</button>
       </form>
@@ -170,6 +183,7 @@
             <label><input type="radio" name="obj-via" value="IS"> APRS-IS</label>
             <label><input type="radio" name="obj-via" value="BOTH"> 両方</label>
           </div>
+          <label>RF 送信パス <input id="obj-path" class="ascii" placeholder="空欄で局ビーコンと同じ / DIRECT で直接送信" autocomplete="off"></label>
           <div class="row">
             <label>送信間隔 (分) <input id="obj-int" type="number" min="5"></label>
             <label class="chk"><input type="checkbox" id="obj-en"> 有効</label>
@@ -324,7 +338,7 @@
           </select></label>
           <p class="hint">APRS-IS で受けた位置情報を、RF へサードパーティ形式で送出する条件です。局指定・ポジションコメントのうち、設定したもののどちらかに合う局だけを送出します。すべて空欄なら位置情報は送出しません (従来のローカル局宛メッセージのゲートだけ動きます)。すでに RF で聞こえている局は送りません。ポジションコメントは Mic-E の状態 (In Service・En Route など) で、選んだ状態の局だけに合います。「IS→RF 最大 (件/分)」の上限と送信パスを共用します。</p>
           <label class="chk"><input type="checkbox" name="noDprs"> DPRS (D-STAR) 経由の局の受信を除外する</label>
-          <p class="hint">宛先 (APDPRS・APDG??・API???・APD5T? など D-STAR 機器・ゲートウェイのもの) で判定します。シンボルの「D」だけでは判定しないので、D-STAR 以外の局は除外されません。除外した局は下の「除外局」と同じく、一覧・地図・メッセージ・DX・IS への転送・デジピートの対象外になります。</p>
+          <p class="hint">宛先 (APDPRS・APDG??・API???・APD5T? など D-STAR 機器・ゲートウェイのもの) で判定します。シンボルの「D」だけでは判定しないので、D-STAR 以外の局は除外されません。除外した局は下の「除外局」と同じく、一覧・地図・メッセージ・DX・IS への転送・デジピートの対象外になり、パケット欄・ログにも表示されません。オンにした時点で、すでに表示されている D-STAR の局も一覧・地図から取り除きます。</p>
           <label>除外局 (完全無視) <input name="noRfCalls" placeholder="例: JA1ABC, JA2XYZ-9, JA3*"></label>
           <p class="hint">ここに書いた局は完全に無視します。RF・APRS-IS どちらの受信もなかったことにし (一覧・地図・メッセージ・DX・IS への転送・デジピートの対象外)、その局宛のメッセージも送りません。カンマ区切り。JA1ABC は全 SSID、JA1ABC-9 はその SSID のみ、JA3* は前方一致。</p>
         </fieldset>
@@ -366,13 +380,16 @@
           </label>
           <div class="wx-serial">
             <div class="row">
-              <label>ポート <input name="wxSerialPort" list="ports" placeholder="COM4 / /dev/ttyUSB1"></label>
+              <label>データロガーのポート <input name="wxSerialPort" list="ports" placeholder="例: COM4 / /dev/ttyUSB1"></label>
               <label>速度
                 <select name="wxBaud">
                   <option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option>
                 </select>
               </label>
             </div>
+            <p class="hint">Davis のデータロガー (6510USB / 6510SER) をつないだ COM ポートを選びます。TNC とは別のポートです。下の「見つかったポート」をクリックすると入力できます。標準の速度は 19200 です。</p>
+            <p class="hint">見つかったポート: <span id="wx-ports"></span> <button type="button" id="btn-wx-ports">再検索</button></p>
+            <p class="hint" id="wx-port-warn" style="color:#c0392b" hidden>⚠ TNC と同じポートが指定されています。TNC とは別のポートを選んでください。</p>
           </div>
           <div class="wx-sdr">
             <div class="row">
@@ -414,11 +431,11 @@
             <label class="chk"><input type="checkbox" name="wxCwop"> CWOP に送信</label>
             <label>間隔 (分) <input name="wxCwopMin" type="number" min="5"></label>
           </div>
+          <label>CWOP サーバー <input name="wxCwopServer" placeholder="cwop.aprs.net:14580"></label>
           <div class="row">
             <label>CWOP の ID <input name="wxCwopId" maxlength="9" placeholder="空欄で気象局のコールサイン-SSID"></label>
             <label>パスコード <input name="wxCwopPass" placeholder="空欄で自動"></label>
           </div>
-          <label>CWOP サーバー <input name="wxCwopServer" placeholder="cwop.aprs.net:14580"></label>
           <p class="hint">CWOP (Citizen Weather Observer Program) へ気象データを送ります。ID は CWOP に登録した CW1234 形式の番号、またはアマチュア局のコールサイン-SSID (例 JA1XXX-13) です。パスコードは、CW1234 形式の ID なら不要、コールサインなら APRS-IS のパスコード (空欄なら自局のパスコード) を使います。送信間隔は 5 分以上です (10 分程度を推奨)。</p>
           <p class="hint">コンソールにつないだデータロガーから約 2 秒ごとに現在値を読み取り、自局とは別の SSID の気象局として位置付きの APRS WX パケットを送ります (RF の送信パスはビーコンと同じ)。TNC 用とは別のシリアルポートを指定してください。WeatherLink など他のソフトが同じロガーを使っていると読み取れません。気圧はコンソールが標高補正した海面気圧を、雨量は 0.01 インチ単位の雨量計の値を使います。1 時間・24 時間雨量と突風 (過去 5 分間の最大風速) は読み取った値から積算するため、起動直後は実際より少なくなります。</p>
         </fieldset>
