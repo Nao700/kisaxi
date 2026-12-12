@@ -628,21 +628,72 @@ $('#pkt-stfilter').addEventListener('change', renderPackets);
 $$('.pf').forEach(c => c.addEventListener('change', renderPackets));
 
 // ---------- メッセージ ----------
+const callKey = c => String(c || '').toUpperCase().replace(/-0$/, '');
+const msgPeer = m => (m.dir === 'in' ? m.from : m.to);
+let msgPeerSel = null; // null = 局の一覧 (トーク一覧)、それ以外は選択中の局
+const peerUnread = {};
+function msgStatus(m) {
+  if (m.dir !== 'out') return '';
+  if (m.acked) return '<span class="st-ok">✓ 受信確認</span>';
+  if (m.rejected) return '<span class="st-ng">拒否されました</span>';
+  if (m.failed) return '<span class="st-ng">応答なし</span>';
+  return `送信中 (${m.tries}回)`;
+}
 function renderMessages() {
   const el = $('#msg-list');
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-  el.innerHTML = messages.map(m => {
-    let st = '';
-    if (m.dir === 'out') {
-      if (m.acked) st = '<span class="st-ok">✓ 受信確認</span>';
-      else if (m.rejected) st = '<span class="st-ng">拒否されました</span>';
-      else if (m.failed) st = '<span class="st-ng">応答なし</span>';
-      else st = `送信中 (${m.tries}回)`;
+  $('#msg-head').hidden = msgPeerSel === null;
+  $('#msg-form').hidden = msgPeerSel === null;
+  $('#msg-new').hidden = msgPeerSel !== null;
+  if (msgPeerSel === null) {
+    // 局ごとの一覧 (最新のやり取りが上)
+    const peers = new Map();
+    for (const m of messages) {
+      const k = callKey(msgPeer(m));
+      const e = peers.get(k) || { call: msgPeer(m), n: 0 };
+      e.n++; e.last = m;
+      peers.set(k, e);
     }
-    const who = m.dir === 'in' ? `<b data-to="${esc(m.from)}">${esc(m.from)}</b> → 自局` : `自局 → <b data-to="${esc(m.to)}">${esc(m.to)}</b>`;
-    return `<div class="msg ${m.dir}"><div class="meta">${who} · ${mdhhmmss(m.time)} · ${esc(m.via || '')} ${st}</div><div class="text">${esc(m.text)}</div></div>`;
-  }).join('') || '<p class="hint">メッセージはまだありません。</p>';
+    const pins = (cfg.msgPins || []);
+    const pinIdx = k => pins.findIndex(c => callKey(c) === k);
+    for (const c of pins) { // 会話が無くてもピン留めした局は一覧に出す
+      const k = callKey(c);
+      if (!peers.has(k)) peers.set(k, { call: c, n: 0, last: null });
+    }
+    const list = [...peers.entries()].sort((a, b) => {
+      const pa = pinIdx(a[0]), pb = pinIdx(b[0]);
+      if (pa >= 0 || pb >= 0) return pa < 0 ? 1 : pb < 0 ? -1 : pa - pb;
+      return b[1].last.time - a[1].last.time;
+    });
+    el.innerHTML = list.map(([k, e]) => {
+      const u = peerUnread[k] || 0;
+      const pin = pinIdx(k) >= 0;
+      const pre = e.last && e.last.dir === 'out' ? '自局: ' : '';
+      const last = e.last ? esc(pre + e.last.text) : '(まだメッセージはありません)';
+      return `<div class="talk${pin ? ' pinned' : ''}" data-peer="${esc(e.call)}"><div class="body"><div class="name">${pin ? '📌 ' : ''}${esc(e.call)}</div><div class="last">${last}</div></div><div class="time">${e.last ? mdhhmmss(e.last.time) : ''}</div>${u ? `<span class="badge">${u}</span>` : ''}<button class="menu" data-menu title="メニュー">≡</button></div>`;
+    }).join('') || '<p class="hint">メッセージはまだありません。下の「新規作成」で相手局を入力すると、局ごとの会話が作られます。</p>';
+    el.scrollTop = 0;
+    return;
+  }
+  const key = callKey(msgPeerSel);
+  $('#msg-peer').textContent = msgPeerSel;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  const mine = messages.filter(m => callKey(msgPeer(m)) === key);
+  el.innerHTML = mine.map(m =>
+    `<div class="msg ${m.dir}"><div class="meta"><button class="del" data-del="${m.id}" title="このメッセージを削除">✕</button>${m.dir === 'in' ? '' : '自局 · '}${mdhhmmss(m.time)} · ${esc(m.via || '')} ${msgStatus(m)}</div><div class="text">${esc(m.text)}</div></div>`
+  ).join('') || '<p class="hint">この局とのメッセージはまだありません。</p>';
   if (atBottom) el.scrollTop = el.scrollHeight;
+}
+function openPeer(call) {
+  msgPeerSel = call;
+  peerUnread[callKey(call)] = 0;
+  $('#msg-to').value = call;
+  recalcUnread();
+  renderMessages();
+  const el = $('#msg-list'); el.scrollTop = el.scrollHeight;
+}
+function recalcUnread() {
+  unread = Object.values(peerUnread).reduce((a, b) => a + b, 0);
+  updateBadge();
 }
 function upsertMessage(m) {
   const i = messages.findIndex(x => x.id === m.id);
@@ -650,11 +701,21 @@ function upsertMessage(m) {
   else {
     messages.push(m);
     if (m.dir === 'in') {
-      if (!$('#tab-messages').classList.contains('active')) unread++;
+      const k = callKey(m.from);
+      const viewing = $('#tab-messages').classList.contains('active') && msgPeerSel !== null && callKey(msgPeerSel) === k;
+      if (!viewing) peerUnread[k] = (peerUnread[k] || 0) + 1;
       toast(`メッセージ受信 ${m.from}: ${m.text}`, 5000);
     }
   }
-  updateBadge();
+  recalcUnread();
+  renderMessages();
+}
+function removeMessages(ids) {
+  const set = new Set(ids);
+  messages = messages.filter(m => !set.has(m.id));
+  if (msgPeerSel !== null && !messages.some(m => callKey(msgPeer(m)) === callKey(msgPeerSel))) msgPeerSel = null;
+  for (const k of Object.keys(peerUnread)) if (!messages.some(m => m.dir === 'in' && callKey(m.from) === k)) delete peerUnread[k];
+  recalcUnread();
   renderMessages();
 }
 function updateBadge() {
@@ -664,12 +725,79 @@ function updateBadge() {
 }
 function openMessageTo(call) {
   showTab('messages');
-  $('#msg-to').value = call;
+  openPeer(call);
   $('#msg-text').focus();
 }
-$('#msg-list').addEventListener('click', ev => {
-  const b = ev.target.closest('b[data-to]');
-  if (b) { $('#msg-to').value = b.dataset.to; $('#msg-text').focus(); }
+$('#msg-list').addEventListener('click', async ev => {
+  const d = ev.target.closest('button[data-del]');
+  if (d) {
+    try { await api('/api/message/delete', { ids: [Number(d.dataset.del)] }); } catch (e) { toast(e.message); }
+    return;
+  }
+  const mb = ev.target.closest('button[data-menu]');
+  if (mb) {
+    const row = mb.closest('.talk'), had = row.querySelector('.pop');
+    closeTalkMenus();
+    if (!had) {
+      const pop = document.createElement('div');
+      pop.className = 'pop';
+      const k = callKey(row.dataset.peer), pins = cfg.msgPins || [], i = pins.findIndex(c => callKey(c) === k);
+      pop.innerHTML = (i < 0 ? '<button class="norm" data-pin="add">ピン留め</button>' :
+        '<button class="norm" data-pin="del">ピン留めを解除</button>' +
+        (i > 0 ? '<button class="norm" data-pin="up">上へ</button>' : '') +
+        (i < pins.length - 1 ? '<button class="norm" data-pin="down">下へ</button>' : '')) +
+        '<button data-delpeer>削除</button>';
+      row.appendChild(pop);
+    }
+    return;
+  }
+  const pb = ev.target.closest('button[data-pin]');
+  if (pb) {
+    const call = pb.closest('.talk').dataset.peer, k = callKey(call);
+    const pins = [...(cfg.msgPins || [])], i = pins.findIndex(c => callKey(c) === k);
+    switch (pb.dataset.pin) {
+      case 'add': if (i < 0) pins.push(call); break;
+      case 'del': if (i >= 0) pins.splice(i, 1); break;
+      case 'up': if (i > 0) [pins[i - 1], pins[i]] = [pins[i], pins[i - 1]]; break;
+      case 'down': if (i >= 0 && i < pins.length - 1) [pins[i + 1], pins[i]] = [pins[i], pins[i + 1]]; break;
+    }
+    closeTalkMenus();
+    try { cfg = await api('/api/message/pins', pins); renderMessages(); } catch (e) { toast(e.message); }
+    return;
+  }
+  const dp = ev.target.closest('button[data-delpeer]');
+  if (dp) {
+    const call = dp.closest('.talk').dataset.peer;
+    closeTalkMenus();
+    if (!confirm(`${call} とのメッセージをすべて削除します。よろしいですか?`)) return;
+    try { await api('/api/message/delete', { peer: call }); } catch (e) { toast(e.message); }
+    return;
+  }
+  const t = ev.target.closest('.talk');
+  if (t) openPeer(t.dataset.peer);
+});
+function closeTalkMenus() { $$('.talk .pop').forEach(p => p.parentNode.removeChild(p)); }
+document.addEventListener('click', ev => { if (!ev.target.closest('.talk')) closeTalkMenus(); });
+$('#msg-new-btn').addEventListener('click', () => {
+  $('#msg-new-btn').hidden = true;
+  $('#msg-new-form').hidden = false;
+  $('#msg-new-call').value = '';
+  $('#msg-new-call').focus();
+});
+$('#msg-new-cancel').addEventListener('click', () => { $('#msg-new-form').hidden = true; $('#msg-new-btn').hidden = false; });
+$('#msg-new-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const c = $('#msg-new-call').value.trim().toUpperCase();
+  if (!c) return;
+  $('#msg-new-form').hidden = true; $('#msg-new-btn').hidden = false;
+  openPeer(c);
+  $('#msg-text').focus();
+});
+$('#msg-back').addEventListener('click', () => { msgPeerSel = null; $('#msg-to').value = ''; renderMessages(); });
+$('#msg-del-peer').addEventListener('click', async () => {
+  if (msgPeerSel === null) return;
+  if (!confirm(`${msgPeerSel} とのメッセージをすべて削除します。よろしいですか?`)) return;
+  try { await api('/api/message/delete', { peer: msgPeerSel }); } catch (e) { toast(e.message); }
 });
 $('#msg-form').addEventListener('submit', async ev => {
   ev.preventDefault();
@@ -685,7 +813,7 @@ $('#msg-form').addEventListener('submit', async ev => {
 function showTab(name) {
   $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
-  if (name === 'messages') { unread = 0; updateBadge(); }
+  if (name === 'messages' && msgPeerSel !== null) { peerUnread[callKey(msgPeerSel)] = 0; recalcUnread(); }
   if (name === 'settings') loadPorts();
   // 編集用のオブジェクトマーカーは設定タブを開いている間だけ表示
   if (name === 'settings') { objLayer.addTo(map); objDrawMarkers(); } else { objLayer.remove(); objSetPick(false); }
@@ -1467,6 +1595,7 @@ function connectEvents() {
       case 'remove': removeStation(m.data); break;
       case 'packet': showGateRoute(m.data); addPacket(m.data); break;
       case 'message': upsertMessage(m.data); break;
+      case 'message-del': removeMessages(m.data); break;
       case 'status': status = m.data; renderStatus(); if (wxActive()) renderWXState(); break;
       case 'wx': if (wxSnap) { wxSnap.cur = m.data.cur; wxSnap.curT = m.data.t; if (wxActive()) { renderWXCur(); renderWXState(); } } break;
     }

@@ -163,8 +163,31 @@ main { flex: 1; display: flex; min-height: 0; }
 .msg .text { white-space: pre-wrap; word-break: break-word; }
 .msg .st-ok { color: var(--ok); }
 .msg .st-ng { color: var(--bad); }
+#msg-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+#msg-head #msg-del-peer { margin-left: auto; }
+#msg-head[hidden] { display: none; }
+.talk { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.talk:hover { background: var(--hover); }
+.talk .body { flex: 1; min-width: 0; }
+.talk .name { font-weight: 600; }
+.talk .last { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk .time { font-size: 11px; color: var(--muted); }
+.talk .badge { position: static; }
+.msg .del { float: right; margin-left: 8px; cursor: pointer; color: var(--muted); border: 0; background: none; padding: 0 2px; }
+.msg .del:hover { color: var(--bad); }
 #msg-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
-#msg-to { width: 100px; }
+#msg-form[hidden], #msg-new[hidden], #msg-new-form[hidden] { display: none; }
+#msg-new { display: flex; padding: 8px; border-top: 1px solid var(--border); }
+#msg-new-form { display: flex; gap: 6px; flex: 1; }
+#msg-new-call { flex: 1; min-width: 0; text-transform: uppercase; }
+.talk { position: relative; }
+.talk .menu { border: 0; background: none; font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; color: var(--muted); }
+.talk .menu:hover { color: var(--text); }
+.talk.pinned { background: var(--hover); }
+.talk .pop { position: absolute; right: 8px; top: 100%; z-index: 5; background: var(--bg, #fff); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.talk .pop button { display: block; border: 0; background: none; padding: 6px 14px; cursor: pointer; color: var(--bad); }
+.talk .pop button.norm { color: var(--text); }
+.talk .pop button:hover { background: var(--hover); }
 #msg-text { flex: 1; min-width: 0; }
 
 .about { padding: 12px 16px; }
@@ -343,3 +366,4 @@ body.nolabels .stn-icon .label { display: none; }
 @keyframes gate-route-dot { 0% { opacity: 1; stroke-width: 2; } 100% { opacity: 0; stroke-width: 8; } }
 .gate-route { stroke-dasharray: 10 8; animation: gate-route-fade 6s ease-out forwards; }
 .gate-route-dot { animation: gate-route-dot 1.5s ease-out forwards; }
+button.danger { color: var(--bad); }

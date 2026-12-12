@@ -100,9 +100,22 @@
     </section>
 
     <section id="tab-messages" class="tab">
+      <div id="msg-head" hidden>
+        <button type="button" id="msg-back">‹ 一覧</button>
+        <b id="msg-peer"></b>
+        <button type="button" id="msg-del-peer" class="danger">この局とのやり取りを削除</button>
+      </div>
       <div id="msg-list" class="scroll"></div>
-      <form id="msg-form">
-        <input id="msg-to" placeholder="宛先" maxlength="9" required autocomplete="off">
+      <div id="msg-new">
+        <button type="button" id="msg-new-btn">＋ 新規作成</button>
+        <form id="msg-new-form" hidden>
+          <input id="msg-new-call" placeholder="相手局のコールサイン" maxlength="9" required autocomplete="off">
+          <button type="submit">開始</button>
+          <button type="button" id="msg-new-cancel">キャンセル</button>
+        </form>
+      </div>
+      <form id="msg-form" hidden>
+        <input id="msg-to" type="hidden">
         <input id="msg-text" placeholder="本文 (67文字まで)" maxlength="67" required autocomplete="off">
         <button type="submit">送信</button>
       </form>
