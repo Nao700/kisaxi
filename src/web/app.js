@@ -724,10 +724,16 @@ function objNameError(o) {
   if (objDraft.some(x => x !== o && x.name === o.name)) return '同じ名前が登録されています';
   return '';
 }
+function objPathStr(o) {
+  const p = (o.path || '').trim().toUpperCase();
+  if (p === 'DIRECT') return '';
+  const v = p || cfg.beaconRfPath;
+  return v ? ',' + v : '';
+}
 function objAutoPacket(o) {
   const pos = `${fmtLat(o.lat)}${o.sym[0]}${fmtLon(o.lon)}${o.sym[1]}${o.comment}`;
   const info = o.kind === 'object' ? `;${o.name.padEnd(9, ' ')}*${zulu()}${pos}` : `)${o.name}!${pos}`;
-  return `${cfg.callsign || 'NOCALL'}>APKSXI${cfg.beaconRfPath ? ',' + cfg.beaconRfPath : ''}:${info}`;
+  return `${cfg.callsign || 'NOCALL'}>APKSXI${objPathStr(o)}:${info}`;
 }
 function objCheckPacket(p, o) {
   if (!ASCII_RE.test(p)) return ['err', '日本語など英数字以外の文字が含まれています (送信できません)'];
@@ -803,7 +809,7 @@ function objFill() {
   if (o) {
     $('#obj-name').value = o.name; $('#obj-lat').value = o.lat.toFixed(5); $('#obj-lon').value = o.lon.toFixed(5);
     $('#obj-tbl').value = o.sym[0]; $('#obj-sym').value = o.sym[1]; $('#obj-cmt').value = o.comment;
-    $('#obj-int').value = o.intervalMin; $('#obj-en').checked = o.enabled;
+    $('#obj-path').value = o.path || ''; $('#obj-int').value = o.intervalMin; $('#obj-en').checked = o.enabled;
     $$('input[name=obj-via]').forEach(r => (r.checked = r.value === o.via));
     $$('input[name=obj-kind]').forEach(r => (r.checked = r.value === o.kind));
     $('#obj-paste').value = ''; $('#obj-paste-msg').textContent = ''; $('#obj-cmt-msg').textContent = '';
@@ -894,6 +900,7 @@ $('#obj-cmt').addEventListener('input', e => {
   $('#obj-cmt-msg').textContent = clean !== e.target.value ? '英数字・記号以外の文字 (日本語など) は入力できません' : '';
   e.target.value = clean; o.comment = clean; objSetDirty(); objRenderEditor();
 });
+$('#obj-path').addEventListener('input', e => { const o = objDraft[objCur]; if (!o) return; o.path = e.target.value; objSetDirty(); objRenderEditor(); });
 $('#obj-int').addEventListener('input', e => { const o = objDraft[objCur]; if (!o) return; o.intervalMin = Math.max(5, +e.target.value || 30); objSetDirty(); objRenderRows(); });
 $('#obj-en').addEventListener('change', e => { const o = objDraft[objCur]; if (!o) return; o.enabled = e.target.checked; objSetDirty(); objRenderRows(); });
 $$('input[name=obj-via]').forEach(r => r.addEventListener('change', () => { objDraft[objCur].via = r.value; objSetDirty(); objRenderRows(); }));
@@ -911,7 +918,7 @@ $('#obj-rows').addEventListener('click', e => {
 $('#obj-add').addEventListener('click', () => {
   if (objDraft.length >= MAX_OBJ) return;
   const c = map.getCenter();
-  objDraft.push({ id: '', kind: 'object', name: '', lat: c.lat, lon: c.lng, sym: '/;', comment: '', via: 'RF', intervalMin: 30, enabled: true, manual: '' });
+  objDraft.push({ id: '', kind: 'object', name: '', lat: c.lat, lon: c.lng, sym: '/;', comment: '', via: 'RF', path: '', intervalMin: 30, enabled: true, manual: '' });
   objSetDirty(); objSelect(objDraft.length - 1); $('#obj-name').focus();
 });
 $('#obj-del').addEventListener('click', () => {
