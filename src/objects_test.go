@@ -94,3 +94,19 @@ func TestValidateObjects(t *testing.T) {
 		t.Error("over limit accepted")
 	}
 }
+
+func TestObjectPath(t *testing.T) {
+	c := Config{BeaconRFPath: "WIDE1-1"}
+	o := ObjectDef{}
+	if objectPath(c, o) != "WIDE1-1" {
+		t.Fatal("未設定は局ビーコンのパスを使う")
+	}
+	o.Path = "WIDE2-2"
+	if objectPath(c, o) != "WIDE2-2" {
+		t.Fatal("個別設定が優先される")
+	}
+	o.Path = "DIRECT"
+	if objectPath(c, o) != "" {
+		t.Fatal("DIRECT は直接送信")
+	}
+}
