@@ -170,6 +170,7 @@
             <label><input type="radio" name="obj-via" value="IS"> APRS-IS</label>
             <label><input type="radio" name="obj-via" value="BOTH"> 両方</label>
           </div>
+          <label>RF 送信パス <input id="obj-path" class="ascii" placeholder="空欄で局ビーコンと同じ / DIRECT で直接送信" autocomplete="off"></label>
           <div class="row">
             <label>送信間隔 (分) <input id="obj-int" type="number" min="5"></label>
             <label class="chk"><input type="checkbox" id="obj-en"> 有効</label>
@@ -347,7 +348,6 @@
             <label>間隔 (分) <input name="beaconRfMin" type="number" min="5"></label>
           </div>
           <label>RF 送信パス <input name="beaconRfPath" placeholder="空欄で直接送信"></label>
-          <label>オブジェクト・アイテムの RF 送信パス <input name="objectRfPath" placeholder="空欄で局ビーコンと同じ / DIRECT で直接送信"></label>
           <div class="row">
             <label class="chk"><input type="checkbox" name="beaconIs"> APRS-IS ビーコン</label>
             <label>間隔 (分) <input name="beaconIsMin" type="number" min="5"></label>
