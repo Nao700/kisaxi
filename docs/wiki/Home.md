@@ -5,6 +5,7 @@
 - 紹介ページ: https://nao700.github.io/kisaxi/
 - ダウンロード: [Releases の最新版](https://github.com/Nao700/kisaxi/releases/latest)
 - 質問・要望・情報交換: [Discussions](https://github.com/Nao700/kisaxi/discussions)
+- ライセンス: [MIT ライセンス](https://github.com/Nao700/kisaxi/blob/master/LICENSE)（第三者の著作物は [THIRD_PARTY_NOTICES](https://github.com/Nao700/kisaxi/blob/master/THIRD_PARTY_NOTICES.md) を参照）
 - 開発の応援: [GitHub Sponsors](https://github.com/sponsors/Nao700)
 
 > APRS は双方向通信が原則です。受信専用の I-Gate 運用はお控えください。RF で送信するにはアマチュア無線局の免許が必要です。
