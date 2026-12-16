@@ -141,6 +141,11 @@ Go 1.26 以降が必要です。`tools\go` にポータブル版の Go が入っ
 | `scripts/kisaxi-start.sh` | ダブルクリック起動用のスクリプト。機種に合う実行ファイルを選んで起動する (Linux) |
 | `scripts/desktop-setup.sh` | デスクトップとメニューに起動アイコンを作る (Linux) |
 
+## ライセンス
+
+KISAXI は [MIT ライセンス](LICENSE) で公開しています。Copyright (c) 2026 Nao/JR2TTA
+同梱・利用している第三者の著作物のライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめています。
+
 ## クレジット
 
 Developed by JR2TTA Nao feat.Claude
@@ -149,3 +154,5 @@ Developed by JR2TTA Nao feat.Claude
 - 地図ライブラリ: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause)
 - APRS シンボル画像: [hessu/aprs-symbols](https://github.com/hessu/aprs-symbols)（各シンボルの権利表記は同リポジトリの COPYRIGHT.md を参照）
 - シリアル通信: [go.bug.st/serial](https://github.com/bugst/go-serial) (BSD-3-Clause)
+- 機種判定データ: [aprs-deviceid](https://github.com/aprsorg/aprs-deviceid) (CC BY-SA 2.0)
+- 共有ライブラリ呼び出し: [purego](https://github.com/ebitengine/purego) (Apache-2.0)
