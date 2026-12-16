@@ -143,7 +143,7 @@ Go 1.26 以降が必要です。`tools\go` にポータブル版の Go が入っ
 
 ## ライセンス
 
-KISAXI は [MIT ライセンス](LICENSE) で公開しています。Copyright (c) 2026 JR2TTA / Nao
+KISAXI は [MIT ライセンス](LICENSE) で公開しています。Copyright (c) 2026 Nao/JR2TTA
 同梱・利用している第三者の著作物のライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめています。
 
 ## クレジット
