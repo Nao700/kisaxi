@@ -20,8 +20,27 @@ Apache-2.0 / BSD の全文は各リポジトリの `LICENSE` を参照してく�
 | Component | License | Notes |
 |---|---|---|
 | [Leaflet](https://leafletjs.com/) 1.9.4 (`vendor/leaflet.js`, `vendor/leaflet.css`) | BSD-2-Clause | © 2010-2023 Vladimir Agafonkin, © 2010-2011 CloudMade. The copyright header is kept in the file. |
-| [hessu/aprs-symbols](https://github.com/hessu/aprs-symbols) (`sym/*.png`) | See that repository's `COPYRIGHT.md` | Per-symbol credits are listed there. Reused here as images only. |
+| [hessu/aprs-symbols](https://github.com/hessu/aprs-symbols) (`sym/*.png`) | Mixed, per symbol (see below) | Not covered by KISAXI's MIT license. See `sym/README.md`. |
 | [aprs-deviceid](https://github.com/aprsorg/aprs-deviceid) (`tocalls.json`) | CC BY-SA 2.0 | By Hessu OH7LZB. A converted data file. Attribution is shown in the About tab. Only this data file carries the ShareAlike condition; it does not affect the MIT license of KISAXI's source code. |
+
+### APRS symbol images / APRS シンボル画像 (`src/web/sym/`)
+
+`aprs-symbols-24-0.png`, `-1.png`, `-2.png` are copied unchanged from
+[hessu/aprs-symbols](https://github.com/hessu/aprs-symbols) (commit `f2286a9`), the aprs.fi
+symbol set assembled by Heikki Hannikainen, OH7LZB. These images are **not** covered by
+KISAXI's MIT license. The set has no single license; the status of each symbol is listed in
+that repository's [COPYRIGHT.md](https://github.com/hessu/aprs-symbols/blob/master/COPYRIGHT.md). In summary:
+
+- Original designs by OH7LZB: [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
+- `/=` railroad engine: by Wikipedia user Richtom80, CC BY-SA 2.5 / 2.0 / 1.0.
+- `/b` bicycle: by Wikipedia user Al2, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Lighthouse: from the OpenStreetMap wiki (`File:Lighthouse.svg`), CC BY-SA 2.0.
+- Several symbols are public-domain works (openclipart.org, Wikimedia Commons, MUTCD), adapted by OH7LZB.
+- Many symbols are vectorized by OH7LZB after the classic APRS bitmap set (G4IDE / KH4G / WA8LMF). Upstream states their licensing as **unknown**.
+- `/M` (Apple), `/Z` (Microsoft) and the Kenwood symbol are vectorized logos; those logos and trademarks belong to their owners.
+
+アイコン画像は KISAXI の MIT ライセンスの対象外です。シンボルごとの権利は上記 COPYRIGHT.md のとおりで、
+旧来の APRS シンボルを元にしたものは上流でも「権利不明」とされています。
 
 ## Map data and tiles (not bundled / 同梱せず、実行時に取得)
 
