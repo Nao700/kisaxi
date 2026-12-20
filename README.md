@@ -152,7 +152,7 @@ Developed by JR2TTA Nao feat.Claude
 
 - 地図: © OpenStreetMap contributors（[タイル利用ポリシー](https://operations.osmfoundation.org/policies/tiles/)）
 - 地図ライブラリ: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause)
-- APRS シンボル画像: [hessu/aprs-symbols](https://github.com/hessu/aprs-symbols)（各シンボルの権利表記は同リポジトリの COPYRIGHT.md を参照）
+- APRS シンボル画像: [hessu/aprs-symbols](https://github.com/hessu/aprs-symbols)（Heikki Hannikainen OH7LZB ほか。MIT ライセンスの対象外で、各シンボルの権利は同リポジトリの [COPYRIGHT.md](https://github.com/hessu/aprs-symbols/blob/master/COPYRIGHT.md) を参照）
 - シリアル通信: [go.bug.st/serial](https://github.com/bugst/go-serial) (BSD-3-Clause)
 - 機種判定データ: [aprs-deviceid](https://github.com/aprsorg/aprs-deviceid) (CC BY-SA 2.0)
 - 共有ライブラリ呼び出し: [purego](https://github.com/ebitengine/purego) (Apache-2.0)
