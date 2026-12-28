@@ -112,10 +112,26 @@ type Config struct {
 	WXCWOPPass   string `json:"wxCwopPass"`   // 空欄なら CW1234 形式の ID は -1、アマチュア局のコールは自局のパスコード
 	WXCWOPServer string `json:"wxCwopServer"` // 空欄で cwop.aprs.net:14580
 
+	// AutoTRACK リスト: 追尾 (地図が局に付いてくる) と軌跡の表示を局ごとに指定する
+	TrackMode  string           `json:"trackMode"`  // all: 全局の軌跡を表示 (リストの「軌跡」を外した局は除く) / list: リストで軌跡をオンにした局だけ
+	FollowMode string           `json:"followMode"` // latest: 最後に位置を受信した局へ移動 / fit: 追尾する局が全部入る範囲に拡縮
+	FollowEdge bool             `json:"followEdge"` // true なら追尾する局が画面の外に出たときだけ移動
+	AutoTrack  []AutoTrackEntry `json:"autoTrack"`
+
 	Objects []ObjectDef `json:"objects"`
 
 	MsgPins []string `json:"msgPins"` // メッセージ画面でピン留めした局 (表示順)
 }
+
+// AutoTrackEntry は AutoTRACK リストの 1 行。
+type AutoTrackEntry struct {
+	Call   string `json:"call"`   // JA1ABC (SSID なし)・JA1ABC-* (全 SSID)・JA1ABC-9 (完全一致)・JA1* (前方一致)
+	Follow bool   `json:"follow"` // 地図で追尾する
+	Track  bool   `json:"track"`  // 軌跡を表示する
+	Color  string `json:"color"`  // #rrggbb。空欄なら自動色
+}
+
+const maxAutoTrack = 200
 
 func defaultConfig() Config {
 	return Config{
@@ -287,6 +303,13 @@ func (c *Config) Normalize() {
 	c.DigiAliases = strings.ToUpper(strings.Join(strings.FieldsFunc(c.DigiAliases, func(r rune) bool { return r == ',' || r == ' ' || r == '、' || r == '\n' }), ","))
 	c.IStoRFCalls = strings.ToUpper(strings.Join(strings.FieldsFunc(c.IStoRFCalls, func(r rune) bool { return r == ',' || r == ' ' || r == '、' || r == '\n' }), ","))
 	c.IStoRFMicE = strings.TrimSpace(c.IStoRFMicE)
+	if c.TrackMode != "list" {
+		c.TrackMode = "all"
+	}
+	if c.FollowMode != "fit" {
+		c.FollowMode = "latest"
+	}
+	c.AutoTrack = sanitizeAutoTrack(c.AutoTrack)
 	c.IStoRFPath = strings.ToUpper(strings.TrimSpace(c.IStoRFPath))
 	c.BeaconRFPath = strings.ToUpper(strings.TrimSpace(c.BeaconRFPath))
 }
@@ -442,4 +465,35 @@ func saveConfig(path string, cfg Config) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// sanitizeAutoTrack は AutoTRACK リストを整える (コールは大文字・空と重複を除く・色は #rrggbb のみ・200 件まで)。
+func sanitizeAutoTrack(in []AutoTrackEntry) []AutoTrackEntry {
+	out := []AutoTrackEntry{}
+	seen := map[string]bool{}
+	for _, e := range in {
+		e.Call = strings.ToUpper(strings.TrimSpace(e.Call))
+		if e.Call == "" || seen[e.Call] || len(out) >= maxAutoTrack {
+			continue
+		}
+		seen[e.Call] = true
+		e.Color = strings.ToLower(strings.TrimSpace(e.Color))
+		if !isHexColor(e.Color) {
+			e.Color = ""
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func isHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for _, r := range s[1:] {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
 }
