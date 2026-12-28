@@ -61,21 +61,30 @@ func (a *App) gatePosToRF(p *Packet, cfg Config) {
 	if !isRFSelected(p, cfg) {
 		return
 	}
-	if noRF(cfg.NoRFCalls, p.Src) || pathHas(p.Path, "TCPXX", "NOGATE", "RFONLY") {
+	if noRF(cfg.NoRFCalls, p.Src) {
+		log.Printf("IS→RF 見送り: %s は除外局に指定されています", p.Src)
+		return
+	}
+	if pathHas(p.Path, "TCPXX", "NOGATE", "RFONLY") {
+		log.Printf("IS→RF 見送り: %s のパスに TCPXX/NOGATE/RFONLY があります", p.Src)
 		return
 	}
 	_, tnc := a.clients()
 	if tnc == nil || !tnc.Status().Connected {
+		log.Printf("IS→RF 見送り: %s は TNC が未接続のため送出できません", p.Src)
 		return
 	}
 	// 既に RF で聞こえている局は送らない (メッセージのゲートと同じ範囲)
 	if a.heardOnRF(p.Src, time.Duration(cfg.LocalHeardMin)*time.Minute) {
+		log.Printf("IS→RF 見送り: %s は直近 %d 分以内に RF で受信済みです", p.Src, cfg.LocalHeardMin)
 		return
 	}
 	if !a.dup.Check("rfpos|" + p.Src + "|" + p.Info) {
+		log.Printf("IS→RF 見送り: %s は同じ内容を送出済みです", p.Src)
 		return
 	}
 	if !a.rfGateAllow(cfg) {
+		log.Printf("IS→RF 見送り: %s は送出上限 (%d 件/分) に達しています", p.Src, cfg.MaxIStoRFPerMin)
 		return
 	}
 	inner := p.Src + ">" + p.Dst + ",TCPIP," + cfg.Callsign + "*:" + p.Info
