@@ -57,3 +57,26 @@ func TestPurgeDPRS(t *testing.T) {
 		t.Error("NoDPRS でもパケット欄に DPRS が出ている")
 	}
 }
+
+func TestIsDPRSAPI152IS(t *testing.T) {
+	line := "7M2IBO>API152,DSTAR*,qAS,JP1YIU-IS:!3537.85N/13947.98E[/"
+	p, err := ParseTNC2(line)
+	if err != nil || !isDPRS(p) || !rawIsDPRS(line) {
+		t.Fatalf("not detected: %v", err)
+	}
+}
+
+// 受信経路 (IS / RF / サードパーティ) のどれでも、除外設定がオンなら局が一覧に入らない。
+func TestNoDPRSReceivePaths(t *testing.T) {
+	a := NewApp(Config{NoDPRS: true}, t.TempDir()+"/c.json", t.TempDir())
+	a.onISLine("7M2IBO>API152,DSTAR*,qAS,JP1YIU-IS:!3537.85N/13947.98E[/")
+	a.handleRF("7M2IBO>API152,DSTAR*:!3537.85N/13947.98E[/")
+	a.handleRF("JA1RL>APRS,WIDE1-1:}7M2IBO>API152,TCPIP,JA1RL*:!3537.85N/13947.98E[/")
+	a.onISLine("JA1RL-1>APRS,TCPIP*,qAR,JA1RL:}7M2IBO>API152,TCPIP,JA1RL*:!3537.85N/13947.98E[/")
+	if st := a.db.All(); len(st) != 0 {
+		t.Fatalf("DPRS の局が一覧に入った: %+v", st)
+	}
+	if pk := a.recent.All(); len(pk) != 0 {
+		t.Fatalf("DPRS のパケットがパケット欄に出た: %+v", pk)
+	}
+}
